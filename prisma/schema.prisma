@@ -41,3 +41,4 @@ model CustomisableProduct {
   designAreaH   Float
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
+}
