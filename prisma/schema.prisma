@@ -30,3 +30,14 @@ model Session {
   collaborator  Boolean?  @default(false)
   emailVerified Boolean?  @default(false)
 }
+
+model CustomisableProduct {
+  id            Int       @id @default(autoincrement())
+  shopifyId     String    @unique
+  imageUrl      String
+  designAreaX   Float
+  designAreaY   Float
+  designAreaW   Float
+  designAreaH   Float
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
