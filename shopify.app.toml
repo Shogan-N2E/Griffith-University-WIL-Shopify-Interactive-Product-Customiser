@@ -1,0 +1,32 @@
+# Learn more about configuring your app at https://shopify.dev/docs/apps/tools/cli/configuration
+
+client_id = "375111bc6e4fca7607a1cacf03ac0f24"
+name = "interactiveappz"
+handle = "interactiveappz-1"
+application_url = "https://wild-improve-complaints-cia.trycloudflare.com"
+embedded = true
+
+[build]
+include_config_on_deploy = true
+automatically_update_urls_on_dev = true
+
+[webhooks]
+api_version = "2025-07"
+
+  [[webhooks.subscriptions]]
+  topics = [ "app/uninstalled" ]
+  uri = "/webhooks/app/uninstalled"
+
+  [[webhooks.subscriptions]]
+  topics = [ "app/scopes_update" ]
+  uri = "/webhooks/app/scopes_update"
+
+[access_scopes]
+# Learn more at https://shopify.dev/docs/apps/tools/cli/configuration#access_scopes
+scopes = "write_products"
+
+[auth]
+redirect_urls = ["https://wild-improve-complaints-cia.trycloudflare.com/auth/callback", "https://wild-improve-complaints-cia.trycloudflare.com/auth/shopify/callback", "https://wild-improve-complaints-cia.trycloudflare.com/api/auth/callback"]
+
+[pos]
+embedded = false
