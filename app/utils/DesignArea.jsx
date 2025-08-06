@@ -16,6 +16,14 @@ export default function DesignArea({ coords }) {
     );
   };
 
+  const updatePosition = (id, pos) => {
+    setTexts((items) =>
+      items.map((item) =>
+        item.id === id ? { ...item, x: pos.x, y: pos.y } : item
+      )
+    );
+  };
+
   const finishEditing = (id) => {
     setTexts((items) =>
       items.map((item) =>
@@ -46,6 +54,7 @@ export default function DesignArea({ coords }) {
           isEditing={isEditing}
           onChange={(val) => updateText(id, val)}
           onEditComplete={() => finishEditing(id)}
+          onPositionChange={ (pos) => updatePosition(id, pos) }
         />
       ))}
     </svg>
