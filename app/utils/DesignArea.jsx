@@ -1,7 +1,7 @@
-import { useState } from "react";
+import React, { forwardRef, useState, useImperativeHandle } from "react";
 import TextItem from "./TextItem";
 
-export default function DesignArea({ coords }) {
+const DesignArea = forwardRef(({ coords }, ref) => {
   const { x, y, width, height } = coords;
 
   const [texts, setTexts] = useState([
@@ -32,10 +32,33 @@ export default function DesignArea({ coords }) {
     );
   };
 
+  const addText = () => {
+    setTexts((prev) => [
+      ...prev,
+      {
+        id: Date.now(),  // unique id
+        x: 200,  // default position
+        y: 200,
+        text: "This is a new text item",
+        isEditing: true // starts in edit mode
+      },
+    ]);
+  };
+
+
+  // Allow parent (Canvas) to call addText or getSVG
+  useImperativeHandle(ref, () => ({
+    addText,
+    getSVG: () => svgRef.current
+  }));
+
+  const svgRef = React.useRef();
+
 
   return (
     <svg
-      className="w-screen h-screen"
+      ref={svgRef}
+      id="design-svg"
       style={{
         position: "absolute",
         left: x,
@@ -59,4 +82,6 @@ export default function DesignArea({ coords }) {
       ))}
     </svg>
   );
-}
+});
+
+export default DesignArea;
