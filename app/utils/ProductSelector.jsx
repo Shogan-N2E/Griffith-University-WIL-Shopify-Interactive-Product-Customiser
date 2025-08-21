@@ -1,7 +1,7 @@
 import { Button } from "@shopify/polaris";
 import { useState } from "react";
 
-export default function ProductSelector() {
+export default function ProductSelector({ onSelect }) {
   const [product, setProduct] = useState(null);
 
   const selectProduct = async () => {
@@ -17,13 +17,19 @@ export default function ProductSelector() {
 
     if (selected && selected.length > 0) {
       const { id, title, variants, images, handle } = selected[0];
-      setProduct({
+      const productData = {
         id,
         title,
         handle,
         variantId: variants?.[0]?.id,
         image: images?.[0]?.originalSrc,
-      });
+      };
+      setProduct(productData);
+
+      // Send selected product to parent
+      if (onSelect) {
+        onSelect(productData);
+      }
     }
   };
 

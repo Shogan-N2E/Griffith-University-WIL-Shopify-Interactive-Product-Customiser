@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   Page,
   BlockStack,
@@ -10,6 +11,7 @@ import { TitleBar } from "@shopify/app-bridge-react";
 import { authenticate } from "../shopify.server";
 
 import ProductSelector from "../utils/ProductSelector";
+import ImagePopup from "../utils/ImagePopup";
 
 
 export const loader = async ({ request }) => {
@@ -19,6 +21,8 @@ export const loader = async ({ request }) => {
 };
 
 export default function Admin() {
+  const [customisableProduct, setCustomisableProduct] = useState(null);
+  const [selectionBox, setSelectionBox] = useState(null);
 
   return (
     <Page>
@@ -32,7 +36,7 @@ export default function Admin() {
                 <Text as="h2" variant="headingMd">
                   Choose an existing product to enable customisation!
                 </Text>
-                <ProductSelector />
+                <ProductSelector onSelect={setCustomisableProduct} />
               </BlockStack>
             </Card>
           </Layout.Section>
@@ -41,6 +45,28 @@ export default function Admin() {
               <Text as="h2" variant="headingMd">
                 Select your design area!
               </Text>
+              {customisableProduct ? (
+                <ImagePopup
+                  src={customisableProduct.image}
+                  alt={"image"}
+                  onSelectBox={(newBox) =>
+                    setCustomisableProduct((prev) => ({ ...prev, selectionBox: newBox }))
+                  }
+                  initialBox={customisableProduct.selectionBox}
+                / >
+              ) : (
+                <Text as="h3" variant="headingMd">
+                  No product selected.
+                </Text>
+              )}
+              {customisableProduct?.selectionBox && (
+                <div>
+                  <p>x: {customisableProduct.selectionBox.x}</p>
+                  <p>y: {customisableProduct.selectionBox.y}</p>
+                  <p>w: {customisableProduct.selectionBox.width}</p>
+                  <p>h: {customisableProduct.selectionBox.height}</p>
+                </div>
+              )}
             </Card>
           </Layout.Section>
           <Layout.Section>
