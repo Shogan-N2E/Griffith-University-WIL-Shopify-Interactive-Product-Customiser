@@ -1,6 +1,7 @@
 ## Software Requirements
 Nodejs Latest LTS Version  
 Shopify CLI  
+Shopify Partner Account and Development Store  
 
 ## Development Instructions
 Clone the repository  
