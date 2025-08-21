@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import React, { useRef, useEffect, useState } from "react";
 
 import DesignArea from "./DesignArea";
 
@@ -7,6 +7,41 @@ export default function Canvas() {
   let coords = tempCoords;
 
   const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
+
+  const designAreaRef = useRef();
+
+  const handleExportPDF = async () => {
+    if (!designAreaRef.current?.getSVG) return;
+
+    const svgElement = designAreaRef.current.getSVG();
+    if (!svgElement) {
+      console.error("SVG el not found");
+      return;
+    }
+
+    // Serialise SVG to string
+    const svgString = new XMLSerializer().serializeToString(svgElement);
+
+    try {
+      const response = await fetch("/api/svg", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ svg: svgString }),
+      });
+
+      const data = await response.json();
+      if (data.success) {
+        alert("PDF created. URL: " + data.url);
+        // Save URL to cart line property
+      } else {
+        alert("Failed to create PDF");
+      }
+    } catch (err) {
+      console.error("Error exporting PDF:", err);
+    }
+  };
 
   // Update canvas size on mount and resize
   useEffect(() => {
@@ -30,6 +65,12 @@ export default function Canvas() {
     y: (canvasSize.height - coords.height) / 2,
   };
 
+  const handleAddText = () => {
+    if (designAreaRef.current?.addText) {
+      designAreaRef.current.addText();
+    }
+  };
+
   return (
     <div
       style={{
@@ -40,7 +81,12 @@ export default function Canvas() {
         height: "100vh",
       }}
     >
-      <DesignArea coords={centeredCoords}/>
+      <DesignArea
+        ref={designAreaRef}
+        coords={centeredCoords}
+      />
+      <button onClick={handleAddText}>Add Text</button>
+      <button onClick={handleExportPDF}>Export PDF</button>
     </div>
   );
 }

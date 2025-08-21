@@ -2,7 +2,7 @@
 module.exports = {
   darkMode: ["class"],
   content: [
-    "./app/routes/app.customiser.js",  // Updated for Remix project path
+    "./app/**/*.{js,jsx,ts,tsx}",  // Updated for Remix project path
   ],
   theme: {
     extend: {
