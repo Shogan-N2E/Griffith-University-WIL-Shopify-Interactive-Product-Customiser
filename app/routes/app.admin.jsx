@@ -1,33 +1,84 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   Page,
   BlockStack,
   Layout,
   Card,
   Text,
+  Button,
+  Banner,
 } from "@shopify/polaris";
 import { TitleBar } from "@shopify/app-bridge-react";
+import { useFetcher } from "@remix-run/react";
 
 import { authenticate } from "../shopify.server";
+import { prisma } from "../db.server";
 
 import ProductSelector from "../utils/ProductSelector";
 import ImagePopup from "../utils/ImagePopup";
 
-
 export const loader = async ({ request }) => {
   await authenticate.admin(request);
-
   return null;
+};
+
+export const action = async ({ request }) => {
+  await authenticate.admin(request);
+
+  const formData = await request.formData();
+  console.log("form data: ", formData);
+  const raw = formData.get("customisableProduct");
+  console.log("raw form data:", raw);
+  if (!raw) return { success: false, error: "No product submitted" };
+
+  const product = JSON.parse(raw);
+
+  await prisma.CustomisableProduct.upsert({
+    where: { shopifyId: product.id },
+    update: {
+      designAreaX: product.selectionBox.x,
+      designAreaY: product.selectionBox.y,
+      designAreaW: product.selectionBox.width,
+      designAreaH: product.selectionBox.height,
+    },
+    create: {
+      shopifyId: product.id,
+      designAreaX: product.selectionBox.x,
+      designAreaY: product.selectionBox.y,
+      designAreaW: product.selectionBox.width,
+      designAreaH: product.selectionBox.height,
+    },
+  });
+
+  return { success: true };
 };
 
 export default function Admin() {
   const [customisableProduct, setCustomisableProduct] = useState(null);
-  const [selectionBox, setSelectionBox] = useState(null);
+  const [showBanner, setShowBanner] = useState(false);
+  const fetcher = useFetcher();
+
+  // Show banner on success
+  useEffect(() => {
+    if (fetcher.data?.success) {
+      setShowBanner(true);
+      const timer = setTimeout(() => setShowBanner(false), 3000);
+      return () => clearTimeout(timer);
+    }
+  }, [fetcher.data]);
+
+  // Call this on button click to save
+  const handleSaveProduct = () => {
+    if (!customisableProduct) return;
+    fetcher.submit(
+      { customisableProduct: JSON.stringify(customisableProduct) },
+      { method: "post" }
+    );
+  };
 
   return (
     <Page>
-      <TitleBar title="Product Customiser Admin Interface">
-      </TitleBar>
+      <TitleBar title="Product Customiser Admin Interface" />
       <BlockStack gap="200">
         <Layout>
           <Layout.Section>
@@ -40,6 +91,7 @@ export default function Admin() {
               </BlockStack>
             </Card>
           </Layout.Section>
+
           <Layout.Section>
             <Card>
               <Text as="h2" variant="headingMd">
@@ -48,12 +100,15 @@ export default function Admin() {
               {customisableProduct ? (
                 <ImagePopup
                   src={customisableProduct.image}
-                  alt={"image"}
+                  alt="image"
                   onSelectBox={(newBox) =>
-                    setCustomisableProduct((prev) => ({ ...prev, selectionBox: newBox }))
+                    setCustomisableProduct((prev) => ({
+                      ...prev,
+                      selectionBox: newBox,
+                    }))
                   }
                   initialBox={customisableProduct.selectionBox}
-                / >
+                />
               ) : (
                 <Text as="h3" variant="headingMd">
                   No product selected.
@@ -69,11 +124,32 @@ export default function Admin() {
               )}
             </Card>
           </Layout.Section>
+
           <Layout.Section>
             <Card>
               <Text as="h2" variant="headingMd">
                 Publish customisation options!
               </Text>
+
+              {customisableProduct?.selectionBox && (
+                <Button
+                  primary
+                  onClick={handleSaveProduct}
+                  loading={fetcher.state !== "idle"}
+                >
+                  Save Customisable Product
+                </Button>
+              )}
+
+              {showBanner && (
+                <Banner
+                  title="Saved successfully"
+                  status="success"
+                  onDismiss={() => setShowBanner(false)}
+                >
+                  Your customisable product has been saved.
+                </Banner>
+              )}
             </Card>
           </Layout.Section>
         </Layout>
@@ -81,3 +157,4 @@ export default function Admin() {
     </Page>
   );
 }
+
