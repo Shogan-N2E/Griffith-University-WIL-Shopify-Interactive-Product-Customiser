@@ -34,7 +34,6 @@ model Session {
 model CustomisableProduct {
   id            Int       @id @default(autoincrement())
   shopifyId     String    @unique
-  imageUrl      String
   designAreaX   Float
   designAreaY   Float
   designAreaW   Float
