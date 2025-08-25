@@ -25,5 +25,4 @@ database.sqlite
 .shopify.lock
 
 # Ignore instance files
-shopify.app.toml
-shopify.web.toml
+shopify.app*.toml
