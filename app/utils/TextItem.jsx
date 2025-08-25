@@ -4,10 +4,12 @@ export default function TextItem({
   x: initialX,
   y: initialY,
   initialText = "",
+  font="Arial",
   isEditing = false,
   onChange,
   onEditComplete,
   onPositionChange,
+  onSelect,
 }) {
   const [text, setText] = useState(initialText);
   const [editing, setEditing] = useState(isEditing);
@@ -75,6 +77,7 @@ export default function TextItem({
   // Editing handlers
   const handleTextClick = () => {
     setEditing(true);
+    if (onSelect) onSelect(font);
   };
 
   const finishEditing = () => {
@@ -97,6 +100,7 @@ export default function TextItem({
     setText(e.target.value);
     if (onChange) onChange(e.target.value);
   };
+
 
   // Add listeners for dragging on window so drag continues even if mouse moves
   // outside text
@@ -124,7 +128,7 @@ export default function TextItem({
           cursor="move"
           onClick={handleTextClick}
           onMouseDown={handleMouseDown}
-          style={{ userSelect: "none" }}
+          style={{ userSelect: "none", fontFamily: font }}
           dominantBaseline="middle"
           textAnchor="middle"
         >
@@ -146,6 +150,7 @@ export default function TextItem({
             onChange={handleChange}
             onBlur={handleBlur}
             onKeyDown={handleKeyDown}
+            style={{ width: "100%", fontFamily: font }}
           />
         </foreignObject>
       )}

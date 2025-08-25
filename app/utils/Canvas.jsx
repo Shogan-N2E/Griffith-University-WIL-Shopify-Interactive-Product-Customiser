@@ -7,6 +7,7 @@ export default function Canvas() {
   let coords = tempCoords;
 
   const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
+  const [currentFont, setCurrentFont] = useState("Arial");
 
   const designAreaRef = useRef();
 
@@ -66,10 +67,14 @@ export default function Canvas() {
   };
 
   const handleAddText = () => {
-    if (designAreaRef.current?.addText) {
-      designAreaRef.current.addText();
-    }
+    designAreaRef.current?.addText(currentFont);
   };
+
+  const handleFontChange = (e) => {
+    const font = e.target.value;
+    setCurrentFont(font);
+    designAreaRef.current?.updateSelectedTextFont(font);
+  }
 
   return (
     <div
@@ -84,9 +89,18 @@ export default function Canvas() {
       <DesignArea
         ref={designAreaRef}
         coords={centeredCoords}
+        defaultFont={currentFont}
+        onSelectTextItem={(font) => setCurrentFont(font)}
       />
-      <button onClick={handleAddText}>Add Text</button>
-      <button onClick={handleExportPDF}>Export PDF</button>
+      <div style={{ position: "absolute", top: 10, left: 10 }}>
+        <select value={currentFont} onChange={handleFontChange}>
+          <option value="Arial">Arial</option>
+          <option value="Verdana">Verdana</option>
+          <option value="Time New Roman">Times New Roman</option>
+        </select>
+        <button onClick={handleAddText}>Add Text</button>
+        <button onClick={handleExportPDF}>Export PDF</button>
+      </div>
     </div>
   );
 }
