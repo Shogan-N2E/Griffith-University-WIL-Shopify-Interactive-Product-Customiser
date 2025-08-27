@@ -4,7 +4,7 @@ export default function TextItem({
   x: initialX,
   y: initialY,
   initialText = "",
-  font="Arial",
+  font="Comic Sans MS",
   isEditing = false,
   onChange,
   onEditComplete,
@@ -15,6 +15,7 @@ export default function TextItem({
   const [editing, setEditing] = useState(isEditing);
   const [dragging, setDragging] = useState(false);
   const [position, setPosition] = useState({ x: initialX, y: initialY });
+  const [currentFont, setCurrentFont] = useState(font);
   const offsetRef = useRef({ x: 0, y: 0 });
   const inputRef = useRef(null);
 
@@ -37,6 +38,10 @@ export default function TextItem({
   useEffect(() => {
     setPosition({ x: initialX, y: initialY });
   }, [initialX, initialY]);
+
+  useEffect(() => {
+    setCurrentFont(font);
+  }, [font]);
 
   const handleMouseDown = (e) => {
     if (editing) return; // disable drag while editing
@@ -128,7 +133,8 @@ export default function TextItem({
           cursor="move"
           onClick={handleTextClick}
           onMouseDown={handleMouseDown}
-          style={{ userSelect: "none", fontFamily: font }}
+          fontFamily={currentFont}
+          style={{ userSelect: "none", fontFamily: `${currentFont}, sans-serif` }}
           dominantBaseline="middle"
           textAnchor="middle"
         >
@@ -150,7 +156,7 @@ export default function TextItem({
             onChange={handleChange}
             onBlur={handleBlur}
             onKeyDown={handleKeyDown}
-            style={{ width: "100%", fontFamily: font }}
+            style={{ width: "100%", fontFamily: currentFont }}
           />
         </foreignObject>
       )}

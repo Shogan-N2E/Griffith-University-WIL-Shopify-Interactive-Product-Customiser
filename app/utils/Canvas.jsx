@@ -97,6 +97,7 @@ export default function Canvas() {
           <option value="Arial">Arial</option>
           <option value="Verdana">Verdana</option>
           <option value="Time New Roman">Times New Roman</option>
+          <option value="Comic Sans MS">Comic Sans</option>
         </select>
         <button onClick={handleAddText}>Add Text</button>
         <button onClick={handleExportPDF}>Export PDF</button>
