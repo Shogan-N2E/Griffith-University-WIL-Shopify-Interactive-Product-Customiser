@@ -1,12 +1,17 @@
 import { useEffect, useState } from "react";
-
 import DesignArea from "./DesignArea";
 
-export default function Canvas() {
-  let tempCoords = { x: 100, y: 100, width: 200, height: 200 };
-  let coords = tempCoords;
+export default function Canvas({ texts, setTexts, deleteText, coords: propCoords }) {
+  const defaultCoords = { x: 100, y: 100, width: 200, height: 200 };
+  
+  const baseCoords = propCoords || defaultCoords;
 
   const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
+
+  // DeleteText function
+  const handleDeleteText = deleteText || ((id) => {
+    setTexts((prevTexts) => prevTexts.filter(text => text.id !== id));
+  });
 
   // Update canvas size on mount and resize
   useEffect(() => {
@@ -24,10 +29,10 @@ export default function Canvas() {
 
   // Center design area inside canvas
   const centeredCoords = {
-    width: coords.width,
-    height: coords.height,
-    x: (canvasSize.width - coords.width) / 2,
-    y: (canvasSize.height - coords.height) / 2,
+    width: baseCoords.width,
+    height: baseCoords.height,
+    x: (canvasSize.width - baseCoords.width) / 2,
+    y: (canvasSize.height - baseCoords.height) / 2,
   };
 
   return (
@@ -40,7 +45,12 @@ export default function Canvas() {
         height: "100vh",
       }}
     >
-      <DesignArea coords={centeredCoords}/>
+      <DesignArea 
+        coords={centeredCoords}
+        texts={texts} 
+        setTexts={setTexts}
+        deleteText={handleDeleteText} 
+      />
     </div>
   );
 }
