@@ -1,13 +1,11 @@
-# Development instructions
-## Get your instance files
-Install Shopify CLI  
-Create a new app `shopify app init`  
-Select Remix App and Javascript  
-Copy the files `shopify.app.toml` and `shopify.web.toml`  
+## Software Requirements
+Nodejs Latest LTS Version  
+Shopify CLI  
+Shopify Partner Account and Development Store  
 
-## Clone the project
-Clone this repository  
-Paste those two files into the root directory  
+## Development Instructions
+Clone the repository  
+Generate your config file - `shopify app config link`  
+Install project dependencies - `npm install`  
+Run local dev server - `shopify app dev`  
 
-## Run development store
-Run local server `shopify app dev`  
