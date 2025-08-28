@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 // Importing various icons from lucide-react for UI buttons and controls
 import {
   Star, 
@@ -36,6 +36,11 @@ import {
   ShoppingCart,
   CreditCard,
 } from "lucide-react";
+
+// Import team member's canvas components
+import DesignArea from "../utils/DesignArea";
+import ProductSelector from "../utils/ProductSelector";
+import { useImageUpload } from "../utils/Image";
 
 // Product category tabs
 const categories = [
@@ -115,6 +120,22 @@ export default function Customiser() {
   const [showPriceList, setShowPriceList] = useState(false);
   const [selectedLayerId, setSelectedLayerId] = useState(null);
 
+  // Ref for design area to access team member's canvas functions
+  const designAreaRef = useRef(null);
+  
+  // Product selection state
+  const [selectedProduct, setSelectedProduct] = useState(null);
+  const productSelectorRef = useRef(null);
+
+  // Canvas texts state (synced with DesignArea)
+  const [canvasTexts, setCanvasTexts] = useState([]);
+
+  // Canvas images state
+  const [canvasImages, setCanvasImages] = useState([]);
+
+  // Image upload hook
+  const { triggerImageUpload, createFileInput } = useImageUpload();
+
   // Example layer data for design editing
   const [layers, setLayers] = useState([
     { id: 1, type: "image", name: "Logo", visible: true, locked: false },
@@ -123,11 +144,70 @@ export default function Customiser() {
     { id: 4, type: "text", name: "Slogan", visible: true, locked: false }
   ]);
 
+  // Use canvas texts and images as layers instead of fake data
+  const displayLayers = (() => {
+    const textLayers = canvasTexts.map(text => ({
+      id: `text-${text.id}`,
+      type: "text",
+      name: text.text || "Text",
+      visible: text.visible,
+      locked: false,
+      originalId: text.id
+    }));
+
+    const imageLayers = canvasImages.map(image => ({
+      id: `image-${image.id}`,
+      type: "image", 
+      name: "Image",
+  src: image.src, // Add image source
+      visible: image.visible,
+      locked: false,
+      originalId: image.id
+    }));
+
+    const allLayers = [...textLayers, ...imageLayers];
+    return allLayers.length > 0 ? allLayers : layers;
+  })();
+
   // Layer visibility toggle function
   const toggleLayerVisible = (id) => {
-    setLayers((prev) => prev.map(layer =>
-      layer.id === id ? { ...layer, visible: !layer.visible } : layer
-    ));
+    if (id.startsWith('text-')) {
+      const originalId = parseInt(id.replace('text-', ''));
+      if (designAreaRef.current?.toggleTextVisibility) {
+        designAreaRef.current.toggleTextVisibility(originalId);
+      }
+    } else if (id.startsWith('image-')) {
+      const originalId = parseInt(id.replace('image-', ''));
+      if (designAreaRef.current?.toggleImageVisibility) {
+        designAreaRef.current.toggleImageVisibility(originalId);
+      }
+    } else {
+      // Fallback for fake layers
+      setLayers((prev) => prev.map(layer =>
+        layer.id === id ? { ...layer, visible: !layer.visible } : layer
+      ));
+    }
+  };
+
+  // Handle selection change from design area
+  const handleSelectionChange = (selection) => {
+    if (selection) {
+      if (selection.type === 'text') {
+        setSelectedLayerId(`text-${selection.id}`);
+      } else if (selection.type === 'image') {
+        setSelectedLayerId(`image-${selection.id}`);
+      }
+    } else {
+      setSelectedLayerId(null);
+    }
+  };
+
+  // Handle image addition
+  const handleImageAdd = (imageData) => {
+    setCanvasImages(prev => [...prev, imageData]);
+    if (designAreaRef.current?.addImage) {
+      designAreaRef.current.addImage(imageData);
+    }
   };
 
   // Price calculation function
@@ -152,6 +232,8 @@ export default function Customiser() {
   return (
     <>
       <HeartShakeStyle />
+      {/* Hidden file input for image upload */}
+      {createFileInput(handleImageAdd)}
       <div className="h-screen flex flex-col bg-white font-inter overflow-hidden">
         {/* Header */}
         <header className="bg-white border-b border-gray-200 shadow-sm flex-shrink-0">
@@ -397,40 +479,56 @@ export default function Customiser() {
                     {/* Layer Panel */}
                     {showLayerPanel && (
                       <div className="w-44 min-h-[110px] bg-transparent rounded-2xl mt-3 flex flex-col gap-2 p-2 border-2 border-purple-600 shadow-lg">
-                        {layers.map((layer) => {
+                        {displayLayers.map((layer) => {
                           const isSelected = selectedLayerId === layer.id;
                           return (
                             <div
                               key={layer.id}
-                              className={`flex items-center pr-3 py-1 rounded-full border-2 bg-white cursor-pointer transition-all min-h-[44px] h-[52px] relative
+                              className={`flex items-center justify-between pr-2 py-1 rounded-full border-2 bg-white cursor-pointer transition-all min-h-[44px] h-[52px] relative
                                 ${isSelected ? 'border-pink-400 bg-pink-50' : 'border-black'}`}
-                              onClick={() => setSelectedLayerId(layer.id)}
+                              onClick={() => {
+                                setSelectedLayerId(layer.id);
+                                // 디자인 영역에서도 해당 요소 선택
+                                if (layer.type === "text" && designAreaRef.current?.selectTextFromLayer) {
+                                  designAreaRef.current.selectTextFromLayer(layer.originalId);
+                                } else if (layer.type === "image" && designAreaRef.current?.selectImageFromLayer) {
+                                  designAreaRef.current.selectImageFromLayer(layer.originalId);
+                                }
+                              }}
                               style={{ boxShadow: '0 1px 2px 0 rgba(0,0,0,0.04)' }}
                             >
-                              <span className="h-10 flex items-center bg-gray-100 rounded-full border border-gray-300 flex-1 ml-2"></span>
-                              <span className="flex items-center ml-1">
-                                <button
-                                  type="button"
-                                  className="focus:outline-none"
-                                  onClick={e => {
-                                    e.stopPropagation();
-                                    toggleLayerVisible(layer.id);
-                                  }}
-                                >
-                                  {layer.visible ? (
-                                    <svg width="22" height="22" fill="none" viewBox="0 0 24 24" stroke="currentColor" className="inline-block align-middle text-black">
-                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
-                                    </svg>
-                                  ) : (
-                                    <svg width="22" height="22" fill="none" viewBox="0 0 24 24" stroke="currentColor" className="inline-block align-middle text-black">
-                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17.94 17.94A10.05 10.05 0 0 1 12 19c-4.477 0-8.268-2.943-9.542-7a9.956 9.956 0 0 1 4.422-5.568M6.1 6.1A9.956 9.956 0 0 1 12 5c4.478 0 8.268 2.943 9.542 7a9.97 9.97 0 0 1-4.293 5.428" />
-                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9.53 9.53A3 3 0 0 0 12 15a3 3 0 0 0 2.47-5.47" />
-                                      <line x1="3" y1="3" x2="21" y2="21" strokeWidth="2" stroke="#000" />
-                                    </svg>
-                                  )}
-                                </button>
+                              <span className="h-10 flex items-center justify-center bg-gray-100 rounded-full border border-gray-300 flex-1 ml-2 mr-2 px-2 min-w-0">
+                                {layer.type === "image" && layer.src ? (
+                                  <img 
+                                    src={layer.src} 
+                                    alt="layer preview"
+                                    className="w-full h-full object-cover rounded-full"
+                                  />
+                                ) : (
+                                  <span className="text-xs truncate text-center">{layer.name}</span>
+                                )}
                               </span>
+                              <button
+                                type="button"
+                                className="focus:outline-none flex-shrink-0"
+                                onClick={e => {
+                                  e.stopPropagation();
+                                  toggleLayerVisible(layer.id);
+                                }}
+                              >
+                                {layer.visible ? (
+                                  <svg width="22" height="22" fill="none" viewBox="0 0 24 24" stroke="currentColor" className="inline-block align-middle text-black">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                  </svg>
+                                ) : (
+                                  <svg width="22" height="22" fill="none" viewBox="0 0 24 24" stroke="currentColor" className="inline-block align-middle text-black">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17.94 17.94A10.05 10.05 0 0 1 12 19c-4.477 0-8.268-2.943-9.542-7a9.956 9.956 0 0 1 4.422-5.568M6.1 6.1A9.956 9.956 0 0 1 12 5c4.478 0 8.268 2.943 9.542 7a9.97 9.97 0 0 1-4.293 5.428" />
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9.53 9.53A3 3 0 0 0 12 15a3 3 0 0 0 2.47-5.47" />
+                                    <line x1="3" y1="3" x2="21" y2="21" strokeWidth="2" stroke="#000" />
+                                  </svg>
+                                )}
+                              </button>
                             </div>
                           );
                         })}
@@ -441,10 +539,14 @@ export default function Customiser() {
                 
                 {/* Center Canvas */}
                 <div className="flex-1 flex items-center justify-center relative h-full min-h-0 bg-white">
-                  <div className="relative w-full max-w-[320px] aspect-square bg-gray-50 rounded-lg border-2 border-gray-200 flex items-center justify-center">
-                    <div className="w-full h-full border-2 border-dashed border-gray-400 bg-white rounded-lg flex items-center justify-center">
-                      <span className="text-gray-400 text-lg">Design Area</span>
-                    </div>
+                  <div className="relative w-full max-w-[320px] aspect-square bg-gray-50 rounded-lg border-2 border-gray-200 flex items-center justify-center overflow-hidden">
+                    <DesignArea
+                      ref={designAreaRef}
+                      coords={{ x: 0, y: 0, width: 320, height: 320 }}
+                      onTextsChange={setCanvasTexts}
+                      onImagesChange={setCanvasImages}
+                      onSelectionChange={handleSelectionChange}
+                    />
                   </div>
                 </div>
                 
@@ -635,6 +737,40 @@ export default function Customiser() {
                       key={index}
                       className="flex flex-col items-center p-3 bg-purple-100 rounded-lg transition-colors group hover:bg-purple-200 hover:shadow-md hover:scale-105 focus:outline-none focus:ring-2 focus:ring-purple-400"
                       tabIndex={0}
+                      onClick={async () => {
+                        if (tool.label === "Text" && designAreaRef.current?.addText) {
+                          designAreaRef.current.addText();
+                        } else if (tool.label === "Image") {
+                          // 이미지 업로드 트리거
+                          triggerImageUpload();
+                        } else if (tool.label === "Change") {
+                          // Shopify product selection
+                          if (window.shopify) {
+                            try {
+                              const selected = await window.shopify.resourcePicker({
+                                type: "product",
+                                action: "select",
+                              });
+                              
+                              if (selected && selected.length > 0) {
+                                const { id, title, variants, images, handle } = selected[0];
+                                setSelectedProduct({
+                                  id,
+                                  title,
+                                  handle,
+                                  variantId: variants?.[0]?.id,
+                                  image: images?.[0]?.originalSrc,
+                                });
+                                console.log("Selected product:", title);
+                              }
+                            } catch (error) {
+                              console.error("Product selection failed:", error);
+                            }
+                          } else {
+                            console.error("Shopify App Bridge not available");
+                          }
+                        }
+                      }}
                     >
                       <tool.icon className="w-5 h-5 text-purple-600 mb-1 group-hover:text-purple-800 transition-colors" />
                       <span className="text-xs font-medium text-gray-700 group-hover:text-purple-800 transition-colors">{tool.label}</span>

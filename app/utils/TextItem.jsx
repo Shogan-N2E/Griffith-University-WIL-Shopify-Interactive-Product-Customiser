@@ -5,6 +5,7 @@ export default function TextItem({
   y: initialY,
   initialText = "",
   isEditing = false,
+  isSelected = false,
   onChange,
   onEditComplete,
   onPositionChange,
@@ -117,6 +118,21 @@ export default function TextItem({
 
   return (
     <>
+      {/* Show indicator for selected text */}
+      {!editing && isSelected && (
+        <rect
+          x={position.x - 50}
+          y={position.y - 10}
+          width={100}
+          height={20}
+          fill="none"
+          stroke="#000000"
+          strokeWidth="1"
+          strokeDasharray="3,3"
+          style={{ pointerEvents: "none" }}
+        />
+      )}
+      
       {!editing && (
         <text
           x={position.x}
@@ -152,6 +168,3 @@ export default function TextItem({
     </>
   );
 }
-
-
-
