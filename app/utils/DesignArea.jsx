@@ -1,18 +1,22 @@
-import React, { useRef, forwardRef, useState, useImperativeHandle } from "react";
+import { useRef, forwardRef, useState, useImperativeHandle } from "react";
+
 import TextItem from "./TextItem";
 
-const DesignArea = forwardRef(({ coords, defaultFont, onSelectTextItem }, ref) => {
+const DesignArea = forwardRef(({ coords, onSelectTextItem }, ref) => {
   const { x, y, width, height } = coords;
 
   const [texts, setTexts] = useState([
-    { id: 1, x: 150, y: 150, text: "hello world", font: defaultFont, isEditing: false },
+    { id: 1, x: 150, y: 150, text: "hello world", isEditing: false },
   ]);
-
+  const [currentFont, setCurrentFont] = useState(null);
   const [selectedTextId, setSelectedTextId] = useState(null);
+
 
   // Ref to svg element
   const svgRef = useRef(null);
 
+  // Redundant
+  /*
   const updateText = (id, newText) => {
     setTexts((items) =>
       items.map((item) =>
@@ -20,7 +24,10 @@ const DesignArea = forwardRef(({ coords, defaultFont, onSelectTextItem }, ref) =
       )
     );
   };
+  */
 
+  // Redundant
+  /*
   const updatePosition = (id, pos) => {
     setTexts((items) =>
       items.map((item) =>
@@ -28,7 +35,10 @@ const DesignArea = forwardRef(({ coords, defaultFont, onSelectTextItem }, ref) =
       )
     );
   };
+  */
 
+  // Redundant
+  /*
   const finishEditing = (id) => {
     setTexts((items) =>
       items.map((item) =>
@@ -36,19 +46,18 @@ const DesignArea = forwardRef(({ coords, defaultFont, onSelectTextItem }, ref) =
       )
     );
   };
+  */
 
-  const addText = (font = defaultFont) => {
+  const addText = () => {
     const newText = {
-      id: Date.now(),  // unique id
-      x: 200,  // default position
-      y: 200,
-      text: "This is a new text item",
-      font,
-      isEditing: true // starts in edit mode
+      id: Date.now(),
+      x: width / 2,
+      y: height / 2,
+      font: currentFont,
+      isSelected: true,
+      isEditing: false,
     };
     setTexts((prev) => [...prev, newText]);
-    setSelectedTextId(newText.id);
-    onSelectTextItem?.(font);
   };
 
   const updateTextFont = (id, font) => {
@@ -68,11 +77,16 @@ const DesignArea = forwardRef(({ coords, defaultFont, onSelectTextItem }, ref) =
     },
   }));
 
+  // Redundant
+  /*
   const handleSelectText = (id, font) => {
     setSelectedTextId(id);
     onSelectTextItem?.(font);
   };
+  */
 
+  // Redundant
+  /*
   // Handle clicking on empty area to deselect
   const handleSVGClick = (e) => {
     // Only deselect if clicking on the SVG itself, not on text elements
@@ -80,12 +94,12 @@ const DesignArea = forwardRef(({ coords, defaultFont, onSelectTextItem }, ref) =
       setSelectedTextId(null);
     }
   };
+  */
 
   return (
     <svg
       ref={svgRef}
       id="design-svg"
-      onClick={handleSVGClick}
       style={{
         position: "absolute",
         left: x,
@@ -95,42 +109,18 @@ const DesignArea = forwardRef(({ coords, defaultFont, onSelectTextItem }, ref) =
         backgroundColor: "white",
       }}
     >
-      {texts.map(({ id, x, y, text, isEditing, font }) => (
+      {texts.map(({ id, x, y, initialText, isSelected, isEditing, font }) => (
         <TextItem
           svgRef={svgRef}
           key={`${id}-${font}`}
           x={x}
           y={y}
-          initialText={text}
+          initialText={initialText}
           font={font}
+          isSelected={isSelected}
           isEditing={isEditing}
-          onChange={(val) =>
-            setTexts((items) =>
-              items.map((item) => (item.id === id ? { ...item, text: val } : item))
-            )
-          }
-          onPositionChange={(pos) =>
-            setTexts((items) =>
-              items.map((item) => (item.id === id ? { ...item, x: pos.x, y: pos.y } : item))
-            )
-          }
-          onEditComplete={() => setTexts((items) =>
-            items.map((item) => (item.id === id ? { ...item, isEditing: false } : item))
-          )}
-          onSelect={() => handleSelectText(id, font)}
         />
       ))}
-
-      {/* Visual indicator for selected text */}
-      {selectedTextId && (
-        <circle
-          cx={texts.find(t => t.id === selectedTextId)?.x || 0}
-          cy={texts.find(t => t.id === selectedTextId)?.y || 0}
-          r="5"
-          fill="blue"
-          opacity="0.5"
-        />
-      )}
     </svg>
   );
 });
