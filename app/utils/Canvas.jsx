@@ -67,21 +67,28 @@ export default function Canvas() {
   };
 
   const handleAddText = () => {
+    console.log("Adding text with font:", currentFont);
     designAreaRef.current?.addText(currentFont);
   };
 
   const handleFontChange = (e) => {
     const font = e.target.value;
+    console.log("Font changed to:", font);
     setCurrentFont(font);
+    console.log("Calling updateSelectedTextFont with:", font);
     designAreaRef.current?.updateSelectedTextFont(font);
   }
+
+  const handleTextItemSelect = (font) => {
+    console.log("Text item selected with font:", font);
+    setCurrentFont(font);
+  };
 
   return (
     <div
       style={{
         overflow: "hidden",
         backgroundColor: "gray",
-
         width: "100vw",
         height: "100vh",
       }}
@@ -90,14 +97,18 @@ export default function Canvas() {
         ref={designAreaRef}
         coords={centeredCoords}
         defaultFont={currentFont}
-        onSelectTextItem={(font) => setCurrentFont(font)}
+        onSelectTextItem={handleTextItemSelect}
       />
       <div style={{ position: "absolute", top: 10, left: 10 }}>
+        <div style={{ fontFamily: "Arial" }}>Current Font: {currentFont}</div>
         <select value={currentFont} onChange={handleFontChange}>
           <option value="Arial">Arial</option>
           <option value="Verdana">Verdana</option>
-          <option value="Time New Roman">Times New Roman</option>
-          <option value="Comic Sans MS">Comic Sans</option>
+          <option value="Times New Roman">Times New Roman</option>
+          <option value="Comic Sans MS">Comic Sans MS</option>
+          <option value="Georgia">Georgia</option>
+          <option value="Courier New">Courier New</option>
+          <option value="Impact">Impact</option>
         </select>
         <button onClick={handleAddText}>Add Text</button>
         <button onClick={handleExportPDF}>Export PDF</button>
