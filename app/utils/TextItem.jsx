@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect } from "react";
 import '@fontsource/comic-neue';
 
 export default function TextItem({
@@ -25,6 +25,27 @@ export default function TextItem({
 
   // Ref to input element
   const inputRef = useRef(null);
+
+  // Ref to text element
+  const textRef = useRef(null);
+  const [bbox, setBBox] = useState({ width: 0, height: 0 });
+
+  useEffect(() => {
+    const adjustWidth = () => {
+      if (inputRef.current) {
+        inputRef.current.style.width = `${inputRef.current.scrollWidth + 2}px`;
+      }
+    };
+    requestAnimationFrame(adjustWidth);
+  }, [text]);
+
+  // Get new bounding box on text change
+  useEffect(() => {
+    if (textRef.current) {
+      const box = textRef.current.getBBox();
+      setBBox(box);
+    }
+  }, [text, font]);
 
   // Focus input when editing starts
   useEffect(() => {
@@ -68,7 +89,6 @@ export default function TextItem({
     };
 
     setDragging(true);
-
     e.preventDefault();
   };
 
@@ -113,10 +133,7 @@ export default function TextItem({
     }
   };
 
-
-
-  // Add listeners for dragging on window so drag continues even if mouse moves
-  // outside text
+  // Global listeners for smooth dragging
   useEffect(() => {
     if (dragging) {
       window.addEventListener("mousemove", handleMouseMove);
@@ -138,16 +155,19 @@ export default function TextItem({
     <>
       {!editing && (
         <text
+          ref={textRef}
           x={position.x}
           y={position.y}
           cursor="move"
           onClick={handleTextClick}
           onMouseDown={handleMouseDown}
           fontFamily={`"${font}", sans-serif`}
-          fontSize="18"
+          fontSize="18px"
           fill="black"
           style={{
-            userSelect: "none"
+            userSelect: "none",
+            padding: "0px",
+            margin: "0px"
           }}
           dominantBaseline="middle"
           textAnchor="middle"
@@ -158,10 +178,10 @@ export default function TextItem({
 
       {editing && (
         <foreignObject
-          x={position.x - 100}
-          y={position.y - 16}
-          width={200}
-          height={32}
+          x={position.x - bbox.width / 2}
+          y={position.y - bbox.height / 2}
+          width={bbox.width + 10}
+          height={bbox.height + 10}
         >
           <input
             ref={inputRef}
@@ -172,10 +192,13 @@ export default function TextItem({
             onKeyDown={handleKeyDown}
             style={{
               width: "100%",
+              height: "100%",
+              boxSizing: "border-box",
               fontFamily: `"${font}", sans-serif`,
-              fontSize: "16px",
-              padding: "4px",
-              border: "2px solid blue"
+              fontSize: "18px",
+              padding: "0px",
+              margin: "0px",
+              border: "1px solid blue"
             }}
           />
         </foreignObject>
