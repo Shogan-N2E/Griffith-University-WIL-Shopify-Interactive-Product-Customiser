@@ -2,15 +2,13 @@ import { useRef, forwardRef, useState, useImperativeHandle } from "react";
 
 import TextItem from "./TextItem";
 
-const DesignArea = forwardRef(({ coords, onSelectTextItem }, ref) => {
+const DesignArea = forwardRef(({ coords }, ref) => {
   const { x, y, width, height } = coords;
 
   const [texts, setTexts] = useState([
     { id: 1, x: 150, y: 150, text: "hello world", isEditing: false },
+    { id: 2, x: 150, y: 100, text: "hello v2", font: "FreeMono" }
   ]);
-  const [currentFont, setCurrentFont] = useState(null);
-  const [selectedTextId, setSelectedTextId] = useState(null);
-
 
   // Ref to svg element
   const svgRef = useRef(null);
@@ -48,12 +46,12 @@ const DesignArea = forwardRef(({ coords, onSelectTextItem }, ref) => {
   };
   */
 
-  const addText = () => {
+  const addText = (font) => {
     const newText = {
       id: Date.now(),
       x: width / 2,
       y: height / 2,
-      font: currentFont,
+      font: font,
       isSelected: true,
       isEditing: false,
     };
@@ -66,14 +64,12 @@ const DesignArea = forwardRef(({ coords, onSelectTextItem }, ref) => {
     );
   };
 
-  // Allow parent (Canvas) to call addText or getSVG
+  // Allow parent (Canvas) to call methods off DesignArea
   useImperativeHandle(ref, () => ({
     addText,
     getSVG: () => svgRef.current,
     updateSelectedTextFont: (font) => {
-      if (selectedTextId) {
-        updateTextFont(selectedTextId, font);
-      }
+      ;
     },
   }));
 

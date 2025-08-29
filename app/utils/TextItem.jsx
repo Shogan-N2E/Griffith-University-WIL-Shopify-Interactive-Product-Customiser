@@ -178,7 +178,7 @@ export default function TextItem({
           cursor="move"
           onDoubleClick={handleDoubleClick}
           onMouseDown={handleMouseDown}
-          fontFamily={`"${font}", sans-serif`}
+          fontFamily={`"${font}", serif`}
           fontSize="18px"
           fill="black"
           style={{

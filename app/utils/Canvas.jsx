@@ -13,10 +13,9 @@ export default function Canvas() {
 
   const handleExportPDF = async () => {
     if (!designAreaRef.current?.getSVG) return;
-
     const svgElement = designAreaRef.current.getSVG();
     if (!svgElement) {
-      console.error("SVG el not found");
+      console.error("Design area not found");
       return;
     }
 
@@ -75,14 +74,16 @@ export default function Canvas() {
     const font = e.target.value;
     console.log("Font changed to:", font);
     setCurrentFont(font);
-    console.log("Calling updateSelectedTextFont with:", font);
-    designAreaRef.current?.updateSelectedTextFont(font);
+    //designAreaRef.current?.updateSelectedTextFont(font);
   }
 
+  // Redundant
+  /*
   const handleTextItemSelect = (font) => {
     console.log("Text item selected with font:", font);
     setCurrentFont(font);
   };
+  */
 
   return (
     <div
@@ -96,8 +97,6 @@ export default function Canvas() {
       <DesignArea
         ref={designAreaRef}
         coords={centeredCoords}
-        defaultFont={currentFont}
-        onSelectTextItem={handleTextItemSelect}
       />
       <div style={{ position: "absolute", top: 10, left: 10 }}>
         <div style={{ fontFamily: "Arial" }}>Current Font: {currentFont}</div>
