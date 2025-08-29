@@ -3,6 +3,7 @@ import '@fontsource/comic-neue';
 
 export default function TextItem({
   svgRef,
+  id,
   x: initialX,
   y: initialY,
   initialText = "",
@@ -30,6 +31,20 @@ export default function TextItem({
   const textRef = useRef(null);
   const [bbox, setBBox] = useState({ width: 0, height: 0 });
 
+  // Deselect text when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (textRef.current && !textRef.current.contains(e.target)) {
+        setSelected(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, []);
+
+  // NEEDS FIXING
   useEffect(() => {
     const adjustWidth = () => {
       if (inputRef.current) {
@@ -45,7 +60,7 @@ export default function TextItem({
       const box = textRef.current.getBBox();
       setBBox(box);
     }
-  }, [text, font]);
+  }, [text, font, editing]);
 
   // Focus input when editing starts
   useEffect(() => {
@@ -69,6 +84,7 @@ export default function TextItem({
 
   const handleChange = (e) => {
     setText(e.target.value);
+    setBBox(e.target.value);
     onChange?.(e.target.value);
   };
 
@@ -88,6 +104,7 @@ export default function TextItem({
       y: cursorPoint.y - position.y,
     };
 
+    setSelected(true);
     setDragging(true);
     e.preventDefault();
   };
@@ -112,9 +129,8 @@ export default function TextItem({
   };
 
   // Editing handlers
-  const handleTextClick = () => {
+  const handleDoubleClick = () => {
     setEditing(true);
-    onSelect?.(font);
   };
 
   const finishEditing = () => {
@@ -153,13 +169,14 @@ export default function TextItem({
 
   return (
     <>
+
       {!editing && (
         <text
           ref={textRef}
           x={position.x}
           y={position.y}
           cursor="move"
-          onClick={handleTextClick}
+          onDoubleClick={handleDoubleClick}
           onMouseDown={handleMouseDown}
           fontFamily={`"${font}", sans-serif`}
           fontSize="18px"
@@ -177,31 +194,59 @@ export default function TextItem({
       )}
 
       {editing && (
-        <foreignObject
+        <>
+          {/* invisible text for measurement */}
+          <text
+            ref={textRef}
+            x={position.x}
+            y={position.y}
+            fontFamily={`"${font}", sans-serif`}
+            fontSize="18px"
+            dominantBaseline="middle"
+            textAnchor="middle"
+            visibility="hidden"
+          >
+            {text || " "}
+          </text>
+
+          <foreignObject
+            x={position.x - bbox.width / 2}
+            y={position.y - bbox.height / 2 - 3}
+            width={bbox.width + 10}
+            height={bbox.height + 10}
+          >
+            <input
+              ref={inputRef}
+              type="text"
+              value={text}
+              onChange={handleChange}
+              onBlur={handleBlur}
+              onKeyDown={handleKeyDown}
+              style={{
+                width: "100%",
+                height: "100%",
+                boxSizing: "border-box",
+                fontFamily: `"${font}", sans-serif`,
+                fontSize: "18px",
+                padding: "0px",
+                margin: "0px",
+                border: "none",
+                outline: "none",
+              }}
+            />
+          </foreignObject>
+        </>
+      )}
+      {selected && bbox && (
+        <rect
           x={position.x - bbox.width / 2}
           y={position.y - bbox.height / 2}
-          width={bbox.width + 10}
-          height={bbox.height + 10}
-        >
-          <input
-            ref={inputRef}
-            type="text"
-            value={text}
-            onChange={handleChange}
-            onBlur={handleBlur}
-            onKeyDown={handleKeyDown}
-            style={{
-              width: "100%",
-              height: "100%",
-              boxSizing: "border-box",
-              fontFamily: `"${font}", sans-serif`,
-              fontSize: "18px",
-              padding: "0px",
-              margin: "0px",
-              border: "1px solid blue"
-            }}
-          />
-        </foreignObject>
+          width={bbox.width}
+          height={bbox.height}
+          fill="none"
+          stroke="green"
+          strokeWidth="1"
+        />
       )}
     </>
   );
