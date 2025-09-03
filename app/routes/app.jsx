@@ -23,6 +23,8 @@ export default function App() {
           Home
         </Link>
         <Link to="/app/additional">Additional page</Link>
+        <Link to="/app/admin">Designer Page</Link>
+        <Link to="/app/landing">Landing Page</Link>
       </NavMenu>
       <Outlet />
     </AppProvider>
