@@ -1,11 +1,15 @@
-import { useRef, useState } from "react";
+import { useRef, useState, useEffect } from "react";
 
-export default function SelectionToolAdmin() {
+export default function SelectionToolAdmin({ imageSrc, onSelectBox, initialBox }) {
   const imgRef = useRef(null);
 
   const [isDragging, setIsDragging] = useState(false);
   const [start, setStart] = useState({ x: 0, y: 0 });
-  const [box, setBox] = useState(null); // { x, y, width, height }
+  const [box, setBox] = useState(initialBox || null); // { x, y, width, height }
+
+  useEffect(() => {
+    setBox(initialBox || null);
+  }, [initialBox]);
 
   const handleMouseDown = (e) => {
     const rect = imgRef.current.getBoundingClientRect();
@@ -32,6 +36,7 @@ export default function SelectionToolAdmin() {
     };
 
     setBox(newBox);
+    if (onSelectBox) onSelectBox(newBox);
   };
 
   const handleMouseUp = () => {
@@ -47,7 +52,7 @@ export default function SelectionToolAdmin() {
     >
       <img
         ref={imgRef}
-        src="/tshirt.jpg"
+        src={imageSrc}
         style={{ width: 600, height: "auto", display: "block", userSelect: "none" }}
         draggable={false}
       />

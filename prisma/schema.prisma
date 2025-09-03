@@ -35,6 +35,7 @@ model CustomisableProduct {
   id            Int       @id @default(autoincrement())
   shopifyId     String    @unique
   imageUrl      String
+  itemName      String
   designAreaX   Float
   designAreaY   Float
   designAreaW   Float

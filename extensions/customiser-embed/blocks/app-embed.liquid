@@ -1,0 +1,19 @@
+{% comment %}
+This block loads your app's embed script into the storefront.
+Merchants can toggle this on/off in the Theme Editor.
+{% endcomment %}
+
+<script>
+  // In dev, hardcode ngrok tunnel. In prod, set dynamically via app config
+  window.APP_URL = "http://localhost:8080";
+</script>
+
+<script src="{{ 'embed.js' | asset_url }}" defer></script>
+
+{% schema %}
+{
+  "name": "Customiser Embed",
+  "target": "body",
+  "settings": []
+}
+{% endschema %}

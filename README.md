@@ -7,5 +7,36 @@ Shopify Partner Account and Development Store
 Clone the repository  
 Generate your config file - `shopify app config link`  
 Install project dependencies - `npm install`  
-Run local dev server - `shopify app dev`  
+Run local dev server - `shopify app dev`
 
+## Create new development app in admin dashboard with following access scopes:  
+unauthenticated_read_product_listings, unauthenticated_write_checkouts, unauthenticated_read_checkouts  
+
+## Generate Storefront API access token and insert into following code in the .env file  
+VITE_SHOPIFY_APP_URL=<Store URL>  
+VITE_SHOPIFY_PUBLIC_ACCESS_TOKEN=<Storefront API access token>  
+
+## Route is 
+https://admin.shopify.com/store/<your store url/apps/your app name>app/storefront  
+
+## Checkout redirect requires a password:  
+In shopify admin dashboard:  
+Sales channels-> Online Store -> Preferences  
+use this password when prompted when checking out   
+
+## shopify.app.toml
+
+[access.storefront]  
+embedded_app_direct_api_access = true  
+
+[access_scopes]  
+# Learn more at https://shopify.dev/docs/apps/tools/cli/configuration#access_scopes  
+scopes = "read_cart_transforms, read_products, unauthenticated_read_checkouts, unauthenticated_write_checkouts write_cart_transforms, write_products, unauthenticated_read_product_listings"
+
+## Serving Embedded App
+Install Ngrok and create account  
+Add ngrok token to your pc - `ngrok config add-authtoken <token>`  
+Start ngrok server - `ngrok http <port>`  
+Edit file `extensions/customiser-embed/blocks/app-embed.liquid` and add in your ngrok url  
+Run local dev server through ngrok - `shopify app dev --tunnel-url=<ngrok_url>:<port>`  
+Enable embedded app on dev store - Online Store -> Themes -> Customise -> App Embeds -> Enable 
