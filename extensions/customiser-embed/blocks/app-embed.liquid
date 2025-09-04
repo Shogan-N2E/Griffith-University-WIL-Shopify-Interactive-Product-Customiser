@@ -5,9 +5,10 @@ Merchants can toggle this on/off in the Theme Editor.
 
 <script>
   // In dev, hardcode ngrok tunnel. In prod, set dynamically via app config
-  window.APP_URL = "";
+  window.APP_URL = "https://1d9b87a08f9f.ngrok-free.app";
 </script>
 
+<div id="customiser-root" data-product-id="{{ product.id }}"></div>
 <script src="{{ 'embed.js' | asset_url }}" defer></script>
 
 {% schema %}
