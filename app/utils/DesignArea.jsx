@@ -6,7 +6,20 @@ const DesignArea = forwardRef(({ coords, onTextsChange, onImagesChange, onSelect
   const { x, y, width, height } = coords;
 
   const [texts, setTexts] = useState([
-    { id: 1, x: 150, y: 150, text: "hello world", isEditing: false, visible: true },
+    { 
+      id: 1, 
+      x: 150, 
+      y: 150, 
+      text: "hello world", 
+      isEditing: false, 
+      visible: true, 
+      rotation: 0, 
+      textAlign: 'left', 
+      color: '#000000',
+      isCurved: false,
+      curveType: 'Arch Up',
+      curveIntensity: 0
+    },
   ]);
 
   const [images, setImages] = useState([]);
@@ -39,6 +52,23 @@ const DesignArea = forwardRef(({ coords, onTextsChange, onImagesChange, onSelect
     setTexts((items) =>
       items.map((item) =>
         item.id === id ? { ...item, x: pos.x, y: pos.y } : item
+      )
+    );
+  };
+
+  const updateTextStyle = (id, style) => {
+    console.log('DesignArea updateTextStyle called:', id, style);
+    setTexts((items) =>
+      items.map((item) =>
+        item.id === id ? { ...item, ...style } : item
+      )
+    );
+  };
+
+  const updateTextRotation = (id, rotation) => {
+    setTexts((items) =>
+      items.map((item) =>
+        item.id === id ? { ...item, rotation } : item
       )
     );
   };
@@ -76,7 +106,13 @@ const DesignArea = forwardRef(({ coords, onTextsChange, onImagesChange, onSelect
         y: 200,
         text: "This is a new text item",
         isEditing: true, // starts in edit mode
-        visible: true // visible by default
+        visible: true, // visible by default
+        rotation: 0, // default rotation
+        textAlign: 'left', // default alignment
+        color: '#000000', // Default to black
+        isCurved: false, // Default is not curved
+        curveType: 'Arch Up', // Default curve type
+        curveIntensity: 0 // Default curve intensity
       },
     ]);
   };
@@ -167,6 +203,7 @@ const DesignArea = forwardRef(({ coords, onTextsChange, onImagesChange, onSelect
     getSVG: () => svgRef.current,
     toggleTextVisibility,
     deleteText,
+    updateTextStyle,
     texts,
     addImage,
     toggleImageVisibility,
@@ -183,6 +220,13 @@ const DesignArea = forwardRef(({ coords, onTextsChange, onImagesChange, onSelect
     selectImageFromLayer: (imageId) => {
       setSelectedImageId(imageId);
       setSelectedTextId(null);
+    },
+    clearSelection: () => {
+      setSelectedTextId(null);
+      setSelectedImageId(null);
+      if (onSelectionChange) {
+        onSelectionChange(null);
+      }
     }
   }));
 
@@ -203,7 +247,7 @@ const DesignArea = forwardRef(({ coords, onTextsChange, onImagesChange, onSelect
       }}
       onClick={handleCanvasClick}
     >
-      {texts.map(({ id, x, y, text, isEditing, visible }) => (
+            {texts.map(({ id, x, y, text, isEditing, visible, fontSize = 18, font = "Comic Neue", isBold = false, isItalic = false, isUnderline = false, isStrikethrough = false, rotation = 0, textAlign = 'left', color = '#000000', isCurved = false, curveType = 'Arch Up', curveIntensity = 0 }) => (
         visible && (
           <g 
             key={id} 
@@ -213,14 +257,37 @@ const DesignArea = forwardRef(({ coords, onTextsChange, onImagesChange, onSelect
             }}
           >
             <TextItem
+              svgRef={svgRef}
+              id={id}
               x={x}
               y={y}
               initialText={text}
-              isEditing={isEditing}
+              font={font}
+              fontSize={fontSize}
+              isBold={isBold}
+              isItalic={isItalic}
+              isUnderline={isUnderline}
+              isStrikethrough={isStrikethrough}
+              rotation={rotation}
+              textAlign={textAlign}
+              color={color}
+              isCurved={isCurved}
+              curveType={curveType}
+              curveIntensity={curveIntensity}
               isSelected={selectedTextId === id}
-              onChange={(val) => updateText(id, val)}
+              isEditing={isEditing}
+              onChange={(newText) => updateText(id, newText)}
               onEditComplete={() => finishEditing(id)}
-              onPositionChange={ (pos) => updatePosition(id, pos) }
+              onPositionChange={(pos) => updatePosition(id, pos)}
+              onRotationChange={(rotation) => updateTextRotation(id, rotation)}
+              onFontSizeChange={(fontSize) => updateTextStyle(id, { fontSize })}
+              onSelect={(textId) => {
+                setSelectedTextId(textId);
+                setSelectedImageId(null);
+                if (onSelectionChange) {
+                  onSelectionChange({ type: 'text', id: textId });
+                }
+              }}
             />
           </g>
         )

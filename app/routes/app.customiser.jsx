@@ -41,6 +41,7 @@ import {
 import DesignArea from "../utils/DesignArea";
 import ProductSelector from "../utils/ProductSelector";
 import { useImageUpload } from "../utils/Image";
+import TextStyleSidebar from "../components/TextStyleSidebar";
 
 // Product category tabs
 const categories = [
@@ -94,15 +95,25 @@ const mockProduct = {
   minOrderQuantity: 1,
   availableColors: [
     { name: "White", hex: "#FFFFFF" },
-    { name: "Black", hex: "#000000" },
-    { name: "Red", hex: "#FF0000" },
-    { name: "Blue", hex: "#0000FF" },
-    { name: "Green", hex: "#00FF00" },
-    { name: "Yellow", hex: "#FFFF00" },
-    { name: "Purple", hex: "#800080" },
-    { name: "Orange", hex: "#FFA500" },
-    { name: "Pink", hex: "#FFC0CB" },
+    { name: "Silver", hex: "#C0C0C0" },
     { name: "Gray", hex: "#808080" },
+    { name: "Black", hex: "#000000" },
+    { name: "Brown", hex: "#A52A2A" },
+    { name: "Maroon", hex: "#800000" },
+    { name: "Navy", hex: "#000080" },
+    { name: "Purple", hex: "#800080" },
+    { name: "Olive", hex: "#808000" },
+    { name: "Teal", hex: "#008080" },
+    { name: "Red", hex: "#FF0000" },
+    { name: "Orange", hex: "#FFA500" },
+    { name: "Coral", hex: "#FF7F50" },
+    { name: "Yellow", hex: "#FFFF00" },
+    { name: "Lime", hex: "#00FF80" },
+    { name: "Green", hex: "#00FF00" },
+    { name: "Aqua", hex: "#00FFFF" },
+    { name: "Blue", hex: "#0000FF" },
+    { name: "Fuchsia", hex: "#FF00FF" },
+    { name: "Pink", hex: "#FFC0CB" },
   ],
   availableSizes: ["S", "M", "L", "XL"]
 };
@@ -463,22 +474,22 @@ export default function Customiser() {
                 {/* Left Side Panel */}
                 <div className="w-48 bg-[#ECDBEF] flex flex-col items-center justify-start relative h-full min-h-0">
                   <div className="flex flex-col space-y-3 mt-8 w-full items-center">
-                    <button className="w-36 h-12 bg-white border-2 border-black hover:border-purple-600 flex flex-row items-center justify-start rounded-full shadow-none px-4 text-lg font-extrabold gap-2">
-                      <Check className="w-6 h-6 mr-2" />
-                      <span className="font-extrabold text-black text-lg">Check</span>
+                    <button className="w-36 h-12 bg-white border-2 border-black hover:border-purple-600 flex flex-row items-center rounded-full shadow-none px-4 text-lg font-extrabold relative">
+                      <Check className="w-5 h-5 absolute left-3" />
+                      <span className="font-extrabold text-black text-lg flex-1 text-center">Check</span>
                     </button>
                     <button
                       className={`w-36 h-12 bg-white border-2 ${showLayerPanel ? 'border-purple-600' : 'border-black'} hover:border-purple-600 flex flex-row items-center justify-start rounded-full shadow-none px-4 text-lg font-extrabold gap-2`}
                       onClick={() => setShowLayerPanel((prev) => !prev)}
                     >
-                      <Layers className={`w-6 h-6 mr-2 ${showLayerPanel ? 'text-purple-600' : 'text-black'}`} />
+                      <Layers className={`w-7 h-7 mr-2 ${showLayerPanel ? 'text-purple-600' : 'text-black'}`} />
                       <span className={`font-extrabold text-lg ${showLayerPanel ? 'text-purple-600' : 'text-black'}`}>Layer</span>
                       <span className={`text-base ml-2 ${showLayerPanel ? 'text-purple-600' : 'text-black'}`}>{showLayerPanel ? '▲' : '▼'}</span>
                     </button>
                     
                     {/* Layer Panel */}
                     {showLayerPanel && (
-                      <div className="w-44 min-h-[110px] bg-transparent rounded-2xl mt-3 flex flex-col gap-2 p-2 border-2 border-purple-600 shadow-lg">
+                      <div className="w-44 bg-transparent rounded-2xl mt-3 flex flex-col gap-2 p-2 border-2 border-purple-600 shadow-lg">
                         {displayLayers.map((layer) => {
                           const isSelected = selectedLayerId === layer.id;
                           return (
@@ -488,7 +499,7 @@ export default function Customiser() {
                                 ${isSelected ? 'border-pink-400 bg-pink-50' : 'border-black'}`}
                               onClick={() => {
                                 setSelectedLayerId(layer.id);
-                                // 디자인 영역에서도 해당 요소 선택
+                                // Select the corresponding element also in the design area
                                 if (layer.type === "text" && designAreaRef.current?.selectTextFromLayer) {
                                   designAreaRef.current.selectTextFromLayer(layer.originalId);
                                 } else if (layer.type === "image" && designAreaRef.current?.selectImageFromLayer) {
@@ -517,12 +528,12 @@ export default function Customiser() {
                                 }}
                               >
                                 {layer.visible ? (
-                                  <svg width="22" height="22" fill="none" viewBox="0 0 24 24" stroke="currentColor" className="inline-block align-middle text-black">
+                                  <svg width="28" height="28" fill="none" viewBox="0 0 24 24" stroke="currentColor" className="inline-block align-middle text-black">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
                                   </svg>
                                 ) : (
-                                  <svg width="22" height="22" fill="none" viewBox="0 0 24 24" stroke="currentColor" className="inline-block align-middle text-black">
+                                  <svg width="28" height="28" fill="none" viewBox="0 0 24 24" stroke="currentColor" className="inline-block align-middle text-black">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17.94 17.94A10.05 10.05 0 0 1 12 19c-4.477 0-8.268-2.943-9.542-7a9.956 9.956 0 0 1 4.422-5.568M6.1 6.1A9.956 9.956 0 0 1 12 5c4.478 0 8.268 2.943 9.542 7a9.97 9.97 0 0 1-4.293 5.428" />
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9.53 9.53A3 3 0 0 0 12 15a3 3 0 0 0 2.47-5.47" />
                                     <line x1="3" y1="3" x2="21" y2="21" strokeWidth="2" stroke="#000" />
@@ -605,27 +616,47 @@ export default function Customiser() {
             </div>
             
             {/* Right Sidebar */}
-            <div className="w-[30rem] bg-white border-l border-gray-200 p-6 overflow-y-auto h-full min-h-0 flex flex-col justify-between">
-              {/* Brand Name header */}
-              <div className="flex items-center justify-between mb-1">
-                <div className="text-sm text-gray-600 font-semibold">Brand Name</div>
-                <div className="flex items-center space-x-3">
-                  <Share className="w-7 h-7 text-gray-600" />
-                  <button
-                    aria-label="좋아요"
-                    onClick={() => setLiked((prev) => !prev)}
-                    className="focus:outline-none bg-transparent border-none p-0 m-0"
-                    style={{ lineHeight: 0 }}
-                  >
-                    <Heart
-                      className={`w-7 h-7 transition-all duration-200 ${liked ? 'fill-red-500 text-red-500 animate-shake' : 'text-gray-600'}`}
-                    />
-                  </button>
-                </div>
-              </div>
+            <div className="w-[30rem] bg-white border-l border-gray-200 overflow-y-auto h-full min-h-0 flex flex-col">
+              {selectedLayerId && selectedLayerId.startsWith("text-") ? (
+                <TextStyleSidebar 
+                  selectedText={canvasTexts.find(t => `text-${t.id}` === selectedLayerId)}
+                  onChangeTextStyle={(style) => {
+                    const selectedText = canvasTexts.find(t => `text-${t.id}` === selectedLayerId);
+                    if (selectedText && designAreaRef.current?.updateTextStyle) {
+                      console.log('Updating text style:', style, 'for text:', selectedText.id);
+                      designAreaRef.current.updateTextStyle(selectedText.id, style);
+                    }
+                  }}
+                  onGoBack={() => {
+                    // Clear text selection and return to previous toolbar
+                    setSelectedLayerId(null);
+                    if (designAreaRef.current?.clearSelection) {
+                      designAreaRef.current.clearSelection();
+                    }
+                  }}
+                />
+              ) : (
+                <div className="p-6 flex flex-col justify-between h-full">
+                  {/* Brand Name header */}
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="text-xl text-gray-600 font-bold">Brand Name</div>
+                    <div className="flex items-center space-x-3">
+                      <Share className="w-7 h-7 text-gray-600" />
+                      <button
+                        aria-label="좋아요"
+                        onClick={() => setLiked((prev) => !prev)}
+                        className="focus:outline-none bg-transparent border-none p-0 m-0"
+                        style={{ lineHeight: 0 }}
+                      >
+                        <Heart
+                          className={`w-7 h-7 transition-all duration-200 ${liked ? 'fill-red-500 text-red-500 animate-shake' : 'text-gray-600'}`}
+                        />
+                      </button>
+                    </div>
+                  </div>
 
               {/* Product Info */}
-              <div className="mb-6">
+              <div className="mb-4">
                 <h2 className="text-xl font-semibold text-gray-900 mb-2">{mockProduct.name}</h2>
                 <div className="text-sm text-gray-600 mb-1">1EA or more ${mockProduct.basePrice}</div>
                 <div className="flex items-center">
@@ -648,30 +679,33 @@ export default function Customiser() {
               </div>
 
               {/* Color Selection */}
-              <div className="mb-6">
+              <div className="mb-4">
                 <h3 className="font-extrabold text-gray-900 mb-4 text-lg">Color • {selectedColor}</h3>
                 <div className="grid grid-cols-10 gap-1 mb-3">
-                  {mockProduct.availableColors.slice(0, 10).map((color, index) => (
+                  {mockProduct.availableColors.map((color, index) => (
                     <button
                       key={index}
-                      className={`w-6 h-6 rounded-full border-2 transition-transform hover:scale-110 ${
-                        selectedColor === color.name ? "border-gray-800" : "border-gray-300"
-                      }`}
-                      style={{ backgroundColor: color.hex }}
                       onClick={() => setSelectedColor(color.name)}
+                      className="w-8 h-8 rounded-full border-2 hover:scale-110 transition-all duration-200 hover:shadow-md"
+                      style={{ 
+                        backgroundColor: color.hex,
+                        borderColor: color.name === selectedColor ? '#f87171' : '#9ca3af',
+                        borderWidth: color.name === selectedColor ? '3px' : '2px',
+                        transform: color.name === selectedColor ? 'scale(1.05)' : 'scale(1)'
+                      }}
                     />
                   ))}
                 </div>
               </div>
 
               {/* Size Selection */}
-              <div className="mb-6">
+              <div className="mb-4">
                 <h3 className="font-extrabold text-gray-900 mb-4 text-lg">Size</h3>
                 <div className="flex justify-between gap-4">
                   {mockProduct.availableSizes.map((size) => (
                     <button
                       key={size}
-                      className={`w-24 h-8 rounded-full text-base font-normal px-0 text-center border-2 transition-colors duration-150 ${
+                      className={`w-24 h-10 rounded-full text-base font-normal px-0 text-center border-2 transition-colors duration-150 ${
                         selectedSize === size ? "border-red-400 text-red-500 bg-white" : "border-black text-black bg-white hover:border-red-400"
                       }`}
                       onClick={() => setSelectedSize(size)}
@@ -683,7 +717,7 @@ export default function Customiser() {
               </div>
 
               {/* Quantity */}
-              <div className="mb-6">
+              <div className="mb-4">
                 <h3 className="font-extrabold text-gray-900 mb-4 text-lg">Quantity</h3>
                 <div className="flex items-center gap-x-2 mb-2">
                   <div className="flex items-center rounded-full border-2 border-black px-6 py-1 bg-white w-80 justify-between h-10">
@@ -730,7 +764,7 @@ export default function Customiser() {
               </div>
 
               {/* Design Tools */}
-              <div className="mb-6">
+              <div className="mb-4">
                 <div className="grid grid-cols-3 gap-3">
                   {designTools.map((tool, index) => (
                     <button
@@ -780,7 +814,7 @@ export default function Customiser() {
               </div>
 
               {/* Search Input */}
-              <div className="mb-6">
+              <div className="mb-4">
                 <input
                   type="text"
                   placeholder="Please enter your request for the designer!"
@@ -847,6 +881,8 @@ export default function Customiser() {
                   </button>
                 </div>
               </div>
+                </div>
+              )}
             </div>
           </div>
         </div>
