@@ -14,12 +14,13 @@ export async function loader({ params, request }) {
     return new Response(null, { status: 204, headers: CORS_HEADERS });
   }
 
-  const shopifyId = params.shopifyId;
-  if (!shopifyId) {
-    throw new Response("Missing product id", { status: 400, headers: CORS_HEADERS });
+  const id = params.id;
+  console.log(id);
+  if (!id) {
+    throw new Response("Missing variant id", { status: 400, headers: CORS_HEADERS });
   }
 
-  const product = await getCustomisableProduct(shopifyId);
+  const product = await getCustomisableProduct(id);
   console.log("product:", product);
   if (!product) {
     throw new Response("Not found", { status: 400 });

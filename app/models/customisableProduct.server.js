@@ -1,7 +1,8 @@
 import prisma from "../db.server";
 
-export async function getCustomisableProduct(shopifyId) {
-  return await prisma.CustomisableProduct.findUnique({
-    where: {shopifyId },
+export async function getCustomisableProduct(productId) {
+  // change to unique when implemented with variantid
+  return await prisma.CustomisableProduct.findFirst({
+    where: { productId: productId },
   });
 }

@@ -1,8 +1,17 @@
 import { useEffect, useState } from "react";
 
+export const loader = async ({ request }) => {
+  const res = new Response();
+  res.headers.set(
+    "Content-Security-Policy",
+    "frame-ancestors 'self' https://*.myshopify.com"
+  );
+  return res;
+}
+
 export default function Customiser() {
-  const [shopifyId, setShopifyId] = useState(null);
-  const [APP_URL, setAppUrl] = useState(null);
+  const [variantId, setVariantId] = useState(null);
+  const [appUrl, setAppUrl] = useState(null);
   const [customisableProduct, setCustomisableProduct] = useState(null);
   const [error, setError] = useState("");
 
@@ -12,25 +21,25 @@ export default function Customiser() {
     if (typeof window === "undefined") return;
 
     const urlParams = new URLSearchParams(window.location.search);
-    const id = urlParams.get("productId");
+    const variantId = urlParams.get("id");
     const appUrl = urlParams.get("appUrl");
 
-    console.log(id);
+    console.log(variantId);
     console.log(appUrl);
 
-    if (!id) {
-      setError("No product ID provided");
+    if (!variantId) {
+      setError("No variant ID provided");
       return;
     }
 
-    setShopifyId(id);
+    setVariantId(variantId);
     setAppUrl(appUrl);
 
     let cancelled = false;
 
     async function loadProduct() {
       try {
-        const res = await fetch(`${appUrl}/api/customisableProduct/${id}`);
+        const res = await fetch(`${appUrl}/api/customisableProduct/${variantId}`);
         if (!res.ok) {
           if (!cancelled) setError("No customisable product found.");
           return;
@@ -54,7 +63,7 @@ export default function Customiser() {
     <div>
       <h1>Product Customiser</h1>
       <pre>{JSON.stringify(customisableProduct, null, 2)}</pre>
-      {/* Insert your customiser UI here */}
+      {/* Insert customiser UI here */}
     </div>
   );
 }
