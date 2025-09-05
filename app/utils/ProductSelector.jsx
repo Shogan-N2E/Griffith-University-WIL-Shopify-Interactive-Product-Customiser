@@ -47,6 +47,7 @@ export default function ProductSelector({ onSelect }) {
             style={{ maxWidth: "100px" }}
           />
           <p>{product.title}</p>
+          <p>Product ID: {product.id}</p>
           <p>Variant ID: {product.variantId}</p>
         </div>
       )}
