@@ -17,6 +17,11 @@ import prisma from "../db.server";
 import ProductSelector from "../utils/ProductSelector";
 import ImagePopup from "../utils/ImagePopup";
 
+function extractId(gid) {
+  const id = gid.split("/").pop();
+  return id;
+}
+
 export const loader = async ({ request }) => {
   await authenticate.admin(request);
   return null;
@@ -32,9 +37,13 @@ export const action = async ({ request }) => {
   if (!raw) return { success: false, error: "No product submitted" };
 
   const product = JSON.parse(raw);
+  const productId = extractId(product.id);
+  const variantId = extractId(product.variantId);
+  console.log(productId);
+  console.log(variantId);
 
   await prisma.CustomisableProduct.upsert({
-    where: { shopifyId: product.id },
+    where: { variantId: variantId },
     update: {
       designAreaX: product.selectionBox.x,
       designAreaY: product.selectionBox.y,
@@ -42,7 +51,8 @@ export const action = async ({ request }) => {
       designAreaH: product.selectionBox.height,
     },
     create: {
-      shopifyId: product.id,
+      productId: productId,
+      variantId: variantId,
       designAreaX: product.selectionBox.x,
       designAreaY: product.selectionBox.y,
       designAreaW: product.selectionBox.width,
