@@ -1,6 +1,7 @@
-
+import { useState} from "react";
 //Component script for the add to cart button
 import StorefrontFetch from "./ShopifyFetch_Storefront";
+
 
 //Sends the data to be inserted into shopify's cart API
 async function addToCart(cartId, lines) {
@@ -52,6 +53,7 @@ async function addToCart(cartId, lines) {
     }
 
     // If everything is fine, return the cart
+    window.dispatchEvent(new Event("cartUpdated"));
     return response.data?.cartLinesAdd?.cart;
 
   } catch (error) {
@@ -64,11 +66,12 @@ async function addToCart(cartId, lines) {
 //Main Display function
 export default function AddToCartButton({ variantId, quantity = 1, customAttributes = []}) {
 
+  const [showPopup, setShowPopup] = useState(false);
   //Loads cart id from session storage and sends passed data to the query function
   async function handleAdd() {
     const id = localStorage.getItem("shopify_cart_id");
-    //setShowPopup(true);
-    //setTimeout(() => setShowPopup(false), 1000);
+    setShowPopup(true);
+    setTimeout(() => setShowPopup(false), 1000);
     await addToCart(id, [
       {
         merchandiseId: variantId,
@@ -76,7 +79,6 @@ export default function AddToCartButton({ variantId, quantity = 1, customAttribu
         attributes: customAttributes,
       },
     ]);
-    alert("Added to cart!");
   }
 
   return (
@@ -86,6 +88,14 @@ export default function AddToCartButton({ variantId, quantity = 1, customAttribu
         onClick={handleAdd}>
           Add to Cart
         </button>
+        <div className="relative">
+          {showPopup && (
+          <div style={{ top: `-50px`, width: `250px`}} className="absolute bg-pink-100 border-2 border-pink-300 text-pink-700 px-8 py-4 rounded-2xl shadow-2xl z-50 text-xl font-semibold items-center gap-2 animate-fadein drop-shadow-lg">
+            <span role="img" aria-label="cart">🛒</span>
+            Added to cart!
+          </div>
+        )}
+        </div>
     </div>
   );
 }
