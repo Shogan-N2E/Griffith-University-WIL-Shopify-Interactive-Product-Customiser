@@ -1,26 +1,45 @@
-import { useRef, forwardRef, useState, useImperativeHandle } from "react";
-
+import React, { forwardRef, useState, useImperativeHandle, useEffect } from "react";
 import TextItem from "./TextItem";
+import { ImageItem } from "./Image";
 
-const DesignArea = forwardRef(({ coords }, ref) => {
+const DesignArea = forwardRef(({ coords, onTextsChange, onImagesChange, onSelectionChange }, ref) => {
   const { x, y, width, height } = coords;
 
   const [texts, setTexts] = useState([
-    { id: 1, x: 150, y: 150, text: "hello world", isEditing: false },
-    { id: 2, x: 150, y: 100, text: "hello v2", font: "FreeMono" }
+    { 
+      id: 1, 
+      x: 150, 
+      y: 150, 
+      text: "hello world", 
+      isEditing: false, 
+      visible: true, 
+      rotation: 0, 
+      textAlign: 'left', 
+      color: '#000000',
+      isCurved: false,
+      curveType: 'Arch Up',
+      curveIntensity: 0
+    },
   ]);
 
-  //const [images, setImages] = useState([]);
-  //const [selectedImageId, setSelectedImageId] = useState(null);
-  //const [selectedTextId, setSelectedTextId] = useState(null);
+  const [images, setImages] = useState([]);
+  const [selectedImageId, setSelectedImageId] = useState(null);
+  const [selectedTextId, setSelectedTextId] = useState(null);
 
+  // Notify parent when texts change
+  useEffect(() => {
+    if (onTextsChange) {
+      onTextsChange(texts);
+    }
+  }, [texts, onTextsChange]);
 
-  // Ref to svg element
-  const svgRef = useRef(null);
+  // Notify parent when images change
+  useEffect(() => {
+    if (onImagesChange) {
+      onImagesChange(images);
+    }
+  }, [images, onImagesChange]);
 
-
-  // Redundant
-  /*
   const updateText = (id, newText) => {
     setTexts((items) =>
       items.map((item) =>
@@ -28,10 +47,7 @@ const DesignArea = forwardRef(({ coords }, ref) => {
       )
     );
   };
-  */
 
-  // Redundant
-  /*
   const updatePosition = (id, pos) => {
     setTexts((items) =>
       items.map((item) =>
@@ -39,10 +55,24 @@ const DesignArea = forwardRef(({ coords }, ref) => {
       )
     );
   };
-  */
 
-  // Redundant
-  /*
+  const updateTextStyle = (id, style) => {
+    console.log('DesignArea updateTextStyle called:', id, style);
+    setTexts((items) =>
+      items.map((item) =>
+        item.id === id ? { ...item, ...style } : item
+      )
+    );
+  };
+
+  const updateTextRotation = (id, rotation) => {
+    setTexts((items) =>
+      items.map((item) =>
+        item.id === id ? { ...item, rotation } : item
+      )
+    );
+  };
+
   const finishEditing = (id) => {
     setTexts((items) =>
       items.map((item) =>
@@ -50,27 +80,6 @@ const DesignArea = forwardRef(({ coords }, ref) => {
       )
     );
   };
-  */
-
-  const addText = (font) => {
-    const newText = {
-      id: Date.now(),
-      x: width / 2,
-      y: height / 2,
-      font: font,
-      isSelected: true,
-      isEditing: false,
-      //visible: true // visible by default
-    };
-    setTexts((prev) => [...prev, newText]);
-  };
-
-  const updateTextFont = (id, font) => {
-    setTexts((items) =>
-      items.map((item) => (item.id === id ? { ...item, font } : item))
-    );
-  };
-  /*
 
   const handleTextClick = () => {
   // Deselect image when text is clicked
@@ -83,9 +92,29 @@ const DesignArea = forwardRef(({ coords }, ref) => {
     setSelectedImageId(null);
     
   // Notify parent of selection state
-  if (onSelectionChange) {
+    if (onSelectionChange) {
       onSelectionChange({ type: 'text', id: textId });
     }
+  };
+
+  const addText = () => {
+    setTexts((prev) => [
+      ...prev,
+      {
+        id: Date.now(),  // unique id
+        x: 200,  // default position
+        y: 200,
+        text: "This is a new text item",
+        isEditing: true, // starts in edit mode
+        visible: true, // visible by default
+        rotation: 0, // default rotation
+        textAlign: 'left', // default alignment
+        color: '#000000', // Default to black
+        isCurved: false, // Default is not curved
+        curveType: 'Arch Up', // Default curve type
+        curveIntensity: 0 // Default curve intensity
+      },
+    ]);
   };
 
   const toggleTextVisibility = (id) => {
@@ -96,7 +125,11 @@ const DesignArea = forwardRef(({ coords }, ref) => {
     );
   };
 
-    // Image management functions
+  const deleteText = (id) => {
+    setTexts((items) => items.filter((item) => item.id !== id));
+  };
+
+  // Image management functions
   const addImage = (imageData) => {
     setImages((prev) => [...prev, imageData]);
   };
@@ -122,19 +155,11 @@ const DesignArea = forwardRef(({ coords }, ref) => {
       )
     );
   };
-  
+
   const updateImageRotation = (id, newRotation) => {
     setImages((items) =>
       items.map((item) =>
         item.id === id ? { ...item, rotation: newRotation } : item
-      )
-    );
-  };
-
-  const toggleImageVisibility = (id) => {
-    setImages((items) =>
-      items.map((item) =>
-        item.id === id ? { ...item, visible: !item.visible } : item
       )
     );
   };
@@ -149,14 +174,6 @@ const DesignArea = forwardRef(({ coords }, ref) => {
     }
   };
 
-  const deleteImage = (id) => {
-    setImages((items) => items.filter((item) => item.id !== id));
-  };
-
-  const deleteText = (id) => {
-    setTexts((items) => items.filter((item) => item.id !== id));
-  };
-
   const handleCanvasClick = () => {
     setSelectedImageId(null);
     setSelectedTextId(null);
@@ -166,59 +183,60 @@ const DesignArea = forwardRef(({ coords }, ref) => {
       onSelectionChange(null);
     }
   };
-  */
+
+  const toggleImageVisibility = (id) => {
+    setImages((items) =>
+      items.map((item) =>
+        item.id === id ? { ...item, visible: !item.visible } : item
+      )
+    );
+  };
+
+  const deleteImage = (id) => {
+    setImages((items) => items.filter((item) => item.id !== id));
+  };
+
+
   // Allow parent (Canvas) to call addText or getSVG
   useImperativeHandle(ref, () => ({
     addText,
     getSVG: () => svgRef.current,
-    //toggleTextVisibility,
-    //deleteText,
-    //texts,
-    //addImage,
-    //toggleImageVisibility,
-    //deleteImage,
-    //images,
-    //updateImageSize,
-    //updateImageRotation,
-    //setSelectedImageId,
-    //setSelectedTextId,
-    //selectTextFromLayer: (textId) => {
-      //setSelectedTextId(textId);
-      //setSelectedImageId(null);
-    //},
-    //selectImageFromLayer: (imageId) => {
-      //setSelectedImageId(imageId);
-      //setSelectedTextId(null);
-    //},    
-    updateSelectedTextFont: (font) => {
-      ;
+    toggleTextVisibility,
+    deleteText,
+    updateTextStyle,
+    texts,
+    addImage,
+    toggleImageVisibility,
+    deleteImage,
+    images,
+    updateImageSize,
+    updateImageRotation,
+    setSelectedImageId,
+    setSelectedTextId,
+    selectTextFromLayer: (textId) => {
+      setSelectedTextId(textId);
+      setSelectedImageId(null);
     },
+    selectImageFromLayer: (imageId) => {
+      setSelectedImageId(imageId);
+      setSelectedTextId(null);
+    },
+    clearSelection: () => {
+      setSelectedTextId(null);
+      setSelectedImageId(null);
+      if (onSelectionChange) {
+        onSelectionChange(null);
+      }
+    }
   }));
 
-  // Redundant
-  /*
-  const handleSelectText = (id, font) => {
-    setSelectedTextId(id);
-    onSelectTextItem?.(font);
-  };
-  */
+  const svgRef = React.useRef();
 
-  // Redundant
-  /*
-  // Handle clicking on empty area to deselect
-  const handleSVGClick = (e) => {
-    // Only deselect if clicking on the SVG itself, not on text elements
-    if (e.target.tagName === 'svg') {
-      setSelectedTextId(null);
-    }
-  };
-  */
 
   return (
     <svg
       ref={svgRef}
       id="design-svg"
-      className="p-0 m-0"
       style={{
         position: "absolute",
         left: x,
@@ -227,18 +245,79 @@ const DesignArea = forwardRef(({ coords }, ref) => {
         height: height,
         backgroundColor: "white",
       }}
+      onClick={handleCanvasClick}
     >
-      {texts.map(({ id, x, y, initialText, isSelected, isEditing, font}) => (    
-        <TextItem
-          svgRef={svgRef}
-          key={`${id}-${font}`}
-          x={x}
-          y={y}
-          initialText={initialText}
-          font={font}
-          isSelected={isSelected}
-          isEditing={isEditing}
-        />
+            {texts.map(({ id, x, y, text, isEditing, visible, fontSize = 18, font = "Comic Neue", isBold = false, isItalic = false, isUnderline = false, isStrikethrough = false, rotation = 0, textAlign = 'left', color = '#000000', isCurved = false, curveType = 'Arch Up', curveIntensity = 0 }) => (
+        visible && (
+          <g 
+            key={id} 
+            onClick={(e) => {
+              e.stopPropagation();
+              handleSpecificTextClick(id);
+            }}
+          >
+            <TextItem
+              svgRef={svgRef}
+              id={id}
+              x={x}
+              y={y}
+              initialText={text}
+              font={font}
+              fontSize={fontSize}
+              isBold={isBold}
+              isItalic={isItalic}
+              isUnderline={isUnderline}
+              isStrikethrough={isStrikethrough}
+              rotation={rotation}
+              textAlign={textAlign}
+              color={color}
+              isCurved={isCurved}
+              curveType={curveType}
+              curveIntensity={curveIntensity}
+              isSelected={selectedTextId === id}
+              isEditing={isEditing}
+              onChange={(newText) => updateText(id, newText)}
+              onEditComplete={() => finishEditing(id)}
+              onPositionChange={(pos) => updatePosition(id, pos)}
+              onRotationChange={(rotation) => updateTextRotation(id, rotation)}
+              onFontSizeChange={(fontSize) => updateTextStyle(id, { fontSize })}
+              onSelect={(textId) => {
+                setSelectedTextId(textId);
+                setSelectedImageId(null);
+                if (onSelectionChange) {
+                  onSelectionChange({ type: 'text', id: textId });
+                }
+              }}
+            />
+          </g>
+        )
+      ))}
+      {images.map(({ id, x, y, src, width, height, rotation = 0, visible }) => (
+        visible && (
+          <g 
+            key={id}
+            onClick={(e) => {
+              e.stopPropagation();
+              handleImageClick(id);
+            }}
+          >
+            <ImageItem
+              id={id}
+              x={x}
+              y={y}
+              src={src}
+              width={width}
+              height={height}
+              rotation={rotation}
+              visible={visible}
+              isSelected={selectedImageId === id}
+              onPositionChange={updateImagePosition}
+              onSizeChange={updateImageSize}
+              onRotationChange={updateImageRotation}
+              onClick={handleImageClick}
+            />
+          </g>
+        )
       ))}
     </svg>
   );

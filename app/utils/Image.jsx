@@ -203,7 +203,7 @@ export function ImageItem({
           
           {/* Rotation handle - 20px above the top center of the image */}
           <g transform={`rotate(${rotation} ${x + width/2} ${y + height/2})`}>
-            {/* 회전 핸들 연결선 */}
+            {/* Rotation handle connector line */}
             <line
               x1={x + width/2}
               y1={y - 4}
@@ -213,7 +213,7 @@ export function ImageItem({
               strokeWidth="2"
               style={{ pointerEvents: "none" }}
             />
-            {/* 회전 핸들 (원형) */}
+            {/* Rotation handle (circle) */}
             <circle
               cx={x + width/2}
               cy={y - 20}
@@ -226,10 +226,10 @@ export function ImageItem({
               onClick={(e) => e.stopPropagation()}
             />
           </g>
-          
-          {/* 크기 조절 핸들들 - 이미지 모서리에 정확히 위치 */}
+
+          {/* Resize handles - positioned exactly at the corners of the image */}
           <g transform={`rotate(${rotation} ${x + width/2} ${y + height/2})`}>
-            {/* 좌상단 */}
+            {/* Top-left */}
             <rect
               x={x - 4}
               y={y - 4}
@@ -242,8 +242,8 @@ export function ImageItem({
               onMouseDown={(e) => handleResizeMouseDown(e, 'nw')}
               onClick={(e) => e.stopPropagation()}
             />
-            
-            {/* 우상단 */}
+
+            {/* Top-right */}
             <rect
               x={x + width - 4}
               y={y - 4}
@@ -256,8 +256,8 @@ export function ImageItem({
               onMouseDown={(e) => handleResizeMouseDown(e, 'ne')}
               onClick={(e) => e.stopPropagation()}
             />
-            
-            {/* 좌하단 */}
+
+            {/* Bottom-left */}
             <rect
               x={x - 4}
               y={y + height - 4}
@@ -270,8 +270,8 @@ export function ImageItem({
               onMouseDown={(e) => handleResizeMouseDown(e, 'sw')}
               onClick={(e) => e.stopPropagation()}
             />
-            
-            {/* 우하단 */}
+
+            {/* Bottom-right */}
             <rect
               x={x + width - 4}
               y={y + height - 4}
