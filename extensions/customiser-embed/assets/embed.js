@@ -65,7 +65,16 @@ window.Customiser = {
         const rootEl = document.getElementById("customiser-root");
         const productId = rootEl ? rootEl.dataset.productId : null;
         // Right now only use product ID
-        //const variantId = rootEl ? rootEl.dataset.variantId : null;
+        const variantId = rootEl ? rootEl.dataset.variantId : null;
+
+        // Track variant if user changes it
+        const variantInput = document.querySelector("form[action*='/cart/add'] [name='id']");
+        if (variantInput) {
+          variantInput.addEventListener("change", () => {
+            rootEl.dataset.variantId = variantInput.value;
+          });
+        }
+        console.log("vid:", variantId);
 
         const iframe = document.createElement("iframe");
         iframe.src = `${APP_URL}/customiser?appUrl=${encodeURIComponent(APP_URL)}&id=${productId}`;
