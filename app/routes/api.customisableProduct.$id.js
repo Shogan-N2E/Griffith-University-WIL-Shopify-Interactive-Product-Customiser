@@ -14,13 +14,12 @@ export async function loader({ params, request }) {
     return new Response(null, { status: 204, headers: CORS_HEADERS });
   }
 
-  const id = params.id;
-  console.log(id);
-  if (!id) {
+  const variantId = params.id;
+  if (!variantId) {
     throw new Response("Missing variant id", { status: 400, headers: CORS_HEADERS });
   }
 
-  const product = await getCustomisableProduct(id);
+  const product = await getCustomisableProduct(variantId);
   console.log("product:", product);
   if (!product) {
     throw new Response("Not found", { status: 400 });

@@ -64,7 +64,6 @@ window.Customiser = {
 
         const rootEl = document.getElementById("customiser-root");
         const productId = rootEl ? rootEl.dataset.productId : null;
-        // Right now only use product ID
         const variantId = rootEl ? rootEl.dataset.variantId : null;
 
         // Track variant if user changes it
@@ -77,7 +76,7 @@ window.Customiser = {
         console.log("vid:", variantId);
 
         const iframe = document.createElement("iframe");
-        iframe.src = `${APP_URL}/customiser?appUrl=${encodeURIComponent(APP_URL)}&id=${productId}`;
+        iframe.src = `${APP_URL}/customiser?appUrl=${encodeURIComponent(APP_URL)}&id=${variantId}`;
         Object.assign(iframe.style, {
           width: "100%",
           height: "100%",
