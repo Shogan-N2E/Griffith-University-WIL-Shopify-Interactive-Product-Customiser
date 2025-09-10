@@ -8,7 +8,11 @@ Merchants can toggle this on/off in the Theme Editor.
   window.APP_URL = "";
 </script>
 
-<div id="customiser-root" data-product-id="{{ product.id }}"></div>
+<div
+  id="customiser-root"
+  data-product-id="{{ product.id }}"
+  data-variant-id="{{ product.selected_or_first_available_variant.id }}"
+></div>
 <script src="{{ 'embed.js' | asset_url }}" defer></script>
 
 {% schema %}
