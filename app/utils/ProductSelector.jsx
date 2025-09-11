@@ -22,7 +22,7 @@ export default function ProductSelector({ onSelect }) {
         title,
         handle,
         variantId: variants?.[0]?.id,
-        image: images?.[0]?.originalSrc,
+        imageUrl: images?.[0]?.originalSrc,
       };
       setProduct(productData);
 
@@ -42,13 +42,14 @@ export default function ProductSelector({ onSelect }) {
       {product && (
         <div>
           <img
-            src={product.image}
+            src={product.imageUrl}
             alt={product.title}
             style={{ maxWidth: "100px" }}
           />
           <p>{product.title}</p>
           <p>Product ID: {product.id}</p>
           <p>Variant ID: {product.variantId}</p>
+          <p>Image url: {product.imageUrl}</p>
         </div>
       )}
     </div>

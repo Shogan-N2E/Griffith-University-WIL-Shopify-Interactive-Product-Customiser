@@ -43,20 +43,63 @@ export const action = async ({ request }) => {
   console.log(variantId);
 
   await prisma.CustomisableProduct.upsert({
-    where: { variantId: variantId },
+    where: { variantId },
     update: {
-      designAreaX: product.selectionBox.x,
-      designAreaY: product.selectionBox.y,
-      designAreaW: product.selectionBox.width,
-      designAreaH: product.selectionBox.height,
+      angles: {
+        upsert: {
+          // Use a UID for the angles
+          // However for simplicity we are only using 1 angle and hard-coding the uid in
+          where: { id: 1 },
+          update: {
+            imageUrl: product.imageUrl,
+            designAreas: {
+              upsert: {
+                where: { id: 1 }, // <-- same here, because only 1 design area we're hard coding in a UID for simplicity
+                update: {
+                  x: product.selectionBox.x,
+                  y: product.selectionBox.y,
+                  w: product.selectionBox.width,
+                  h: product.selectionBox.height,
+                },
+                create: {
+                  x: product.selectionBox.x,
+                  y: product.selectionBox.y,
+                  w: product.selectionBox.width,
+                  h: product.selectionBox.height,
+                },
+              },
+            },
+          },
+          create: {
+            imageUrl: product.imageUrl,
+            designAreas: {
+              create: {
+                x: product.selectionBox.x,
+                y: product.selectionBox.y,
+                w: product.selectionBox.width,
+                h: product.selectionBox.height,
+              },
+            },
+          },
+        },
+      },
     },
     create: {
-      productId: productId,
-      variantId: variantId,
-      designAreaX: product.selectionBox.x,
-      designAreaY: product.selectionBox.y,
-      designAreaW: product.selectionBox.width,
-      designAreaH: product.selectionBox.height,
+      productId,
+      variantId,
+      angles: {
+        create: {
+          imageUrl: product.imageUrl,
+          designAreas: {
+            create: {
+              x: product.selectionBox.x,
+              y: product.selectionBox.y,
+              w: product.selectionBox.width,
+              h: product.selectionBox.height,
+            },
+          },
+        },
+      },
     },
   });
 
@@ -109,8 +152,8 @@ export default function Admin() {
               </Text>
               {customisableProduct ? (
                 <ImagePopup
-                  src={customisableProduct.image}
-                  alt="image"
+                  src={customisableProduct.imageUrl}
+                  alt="Product Image"
                   onSelectBox={(newBox) =>
                     setCustomisableProduct((prev) => ({
                       ...prev,
