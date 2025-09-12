@@ -1,5 +1,4 @@
 import { useState, useRef, useEffect } from "react";
-import '@fontsource/comic-neue';
 
 export default function TextItem({
   svgRef,
@@ -7,7 +6,7 @@ export default function TextItem({
   x: initialX,
   y: initialY,
   initialText = "",
-  font="Comic Neue",
+  font="Arial",
   isSelected=false,
   isEditing = false,
   onChange,
