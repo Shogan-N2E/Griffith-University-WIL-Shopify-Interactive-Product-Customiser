@@ -39,7 +39,7 @@ export async function loader({ params, request }) {
     {
       imageUrl: angle.imageUrl,
       designAreaX: x,
-      designAreaY, y,
+      designAreaY: y,
       designAreaW: w,
       designAreaH: h,
     },

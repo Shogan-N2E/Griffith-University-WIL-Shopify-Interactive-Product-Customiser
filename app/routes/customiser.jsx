@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-//import Customiser from "./app.customiser";
+import Customiser from "./app.customiser";
 
 export const loader = async ({ request }) => {
   const res = new Response();
@@ -27,9 +27,6 @@ export default function CustomiserEntry() {
     const variantId = urlParams.get("id");
     const appUrl = urlParams.get("appUrl");
 
-    console.log(variantId);
-    console.log(appUrl);
-
     if (!variantId) {
       setError("No variant ID provided");
       return;
@@ -40,8 +37,6 @@ export default function CustomiserEntry() {
 
     let cancelled = false;
 
-    console.log("here");
-
     async function loadProduct() {
       try {
         const res = await fetch(`${appUrl}/api/customisableProduct/${variantId}`);
@@ -49,9 +44,7 @@ export default function CustomiserEntry() {
           if (!cancelled) setError("No customisable product found.");
           return;
         }
-        console.log("res:", res);
         const data = await res.json();
-        console.log("data:", data);
         if (!cancelled) setCustomisableProduct(data);
       } catch (e) {
         if (!cancelled) setError("Failed to load customiser config.");
@@ -72,7 +65,7 @@ export default function CustomiserEntry() {
       <pre>{JSON.stringify(customisableProduct, null, 2)}</pre>
       {/* Insert customiser UI here */}
 
-    {/*<Customiser customisableProduct={customisableProduct} />*/}
+    <Customiser customisableProduct={customisableProduct} />
     </div>
   );
 }

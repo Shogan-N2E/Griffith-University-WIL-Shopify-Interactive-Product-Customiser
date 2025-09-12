@@ -7,7 +7,7 @@ export async function getCustomisableProduct(variantId) {
     include: {
       angles: {
         include: {
-          designArea: true,
+          designAreas: true,
         },
       },
     },

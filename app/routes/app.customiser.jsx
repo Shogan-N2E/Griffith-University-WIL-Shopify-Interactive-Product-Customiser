@@ -12,7 +12,6 @@ import {
 import DesignArea from "../utils/DesignArea";
 import { useImageUpload } from "../utils/Image";
 import StorefrontFetch from "../utils/ShopifyFetch_Storefront";
-import { getProductById } from "../utils/PrismaFetch";
 import { useLoaderData } from "react-router-dom";
 import AngleSelector from "../utils/AngleSelector";
 import TextStyleSidebar from "../components/TextStyleSidebar";
