@@ -25,7 +25,24 @@ export async function loader({ params, request }) {
     throw new Response("Not found", { status: 400 });
   }
 
-  const { designAreaX, designAreaY, designAreaW, designAreaH } = product;
+  // Only using first angle & first design area for now
+  const angle = product.angles?.[0];
+  const designArea = angle?.designAreas?.[0];
 
-  return json({ designAreaX, designAreaY, designAreaW, designAreaH }, { headers: CORS_HEADERS });
+  if (!angle || !designArea) {
+    return new Response("No angle or design area found", { status: 404, headers: CORS_HEADERS });
+  }
+
+  const { x, y, w, h } = designArea;
+
+  return json(
+    {
+      imageUrl: angle.imageUrl,
+      designAreaX: x,
+      designAreaY, y,
+      designAreaW: w,
+      designAreaH: h,
+    },
+    { headers: CORS_HEADERS }
+  );
 }
