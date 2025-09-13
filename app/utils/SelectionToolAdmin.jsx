@@ -7,8 +7,19 @@ export default function SelectionToolAdmin({ imageSrc, onSelectBox, initialBox }
   const [start, setStart] = useState({ x: 0, y: 0 });
   const [box, setBox] = useState(initialBox || null); // { x, y, width, height }
 
+  // Convert percentage box to pixels whenever initialBox changes
   useEffect(() => {
-    setBox(initialBox || null);
+    if (!initialBox || !imgRef.current) {
+      setBox(null);
+      return;
+    }
+    const rect = imgRef.current.getBoundingClientRect();
+    setBox({
+      x: initialBox.x * rect.width,
+      y: initialBox.y * rect.height,
+      width: initialBox.width * rect.width,
+      height: initialBox.height * rect.height,
+    });
   }, [initialBox]);
 
   const handleMouseDown = (e) => {
@@ -36,7 +47,16 @@ export default function SelectionToolAdmin({ imageSrc, onSelectBox, initialBox }
     };
 
     setBox(newBox);
-    if (onSelectBox) onSelectBox(newBox);
+    if (onSelectBox) {
+      // Store coordinates as percentages
+      const relBox = {
+        x: newBox.x / rect.width,
+        y: newBox.y / rect.height,
+        width: newBox.width / rect.width,
+        height: newBox.height / rect.height,
+      };
+      onSelectBox(relBox);
+    }
   };
 
   const handleMouseUp = () => {

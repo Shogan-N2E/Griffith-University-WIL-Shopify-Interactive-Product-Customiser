@@ -5,6 +5,7 @@ import SelectionToolAdmin from "./SelectionToolAdmin";
 
 export default function ImagePopup({ src, alt, onSelectBox, initialBox }) {
   const [active, setActive] = useState(false);
+
   const handleOpen = () => setActive(true);
   const handleClose = () => setActive(false);
 
