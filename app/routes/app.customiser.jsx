@@ -192,6 +192,28 @@ export default function Customiser({ customisableProduct }) {
     { id: 4, type: "text", name: "Slogan", visible: true, locked: false }
   ]);
 
+  // Convert design area coordinates to pixels from percentages
+  const [pixelDesignArea, setPixelDesignArea] = useState(null);
+  const imageRef = useRef(null);
+  useEffect(() => {
+    if (!customisableProduct || !imageRef.current) return;
+    const img = imageRef.current;
+
+    const handleLoad = () => {
+      setPixelDesignArea({
+        x: customisableProduct.designAreaX * img.width,
+        y: customisableProduct.designAreaY * img.height,
+        w: customisableProduct.designAreaW * img.width,
+        h: customisableProduct.designAreaH * img.height,
+      });
+    };
+
+    if (img.complete) handleLoad();
+    else img.addEventListener("load", handleLoad);
+
+    return () => img.removeEventListener("load", handleLoad);
+  }, [customisableProduct]);
+
 
   //Hooks for handling cart information
 useEffect(() => {
@@ -438,21 +460,29 @@ useEffect(() => {
                 <div className="flex-1 flex justify-center items-center relative bg-white">
                   <div className="relative">
                     <img
+                      ref={imageRef}
                       src={customisableProduct.imageUrl}
                       style={{ width: 600, height: "auto", display: "block" }}
                       className="z-10"
                       />
 
-                  <div style={{ width: `${customisableProduct.designAreaW}px`, height: `${customisableProduct.designAreaH}px`, top: `${customisableProduct.designAreaY}px`, left: `${customisableProduct.designAreaX}px`, boxSizing: "border-box",}} className="absolute bg-gray-50 rounded-lg border-2 flex justify-center items-center overflow-hidden p-0 m-0">
+                  {pixelDesignArea && (
+                  <div style={{
+                    width: pixelDesignArea?.w || 0,
+                    height: pixelDesignArea?.h || 0,
+                    top: pixelDesignArea?.y || 0,
+                    left: pixelDesignArea?.x || 0,
+                    boxSizing: "border-box",}} className="absolute bg-gray-50 rounded-lg border-2 flex justify-center items-center overflow-hidden p-0 m-0">
                     <DesignArea
                       ref={designAreaRef}
-                      coords={{ x: 0, y: 0, width: customisableProduct.designAreaW, height: customisableProduct.designAreaH }}
+                      coords={pixelDesignArea}
                       className="w-full h-full m-0 p-0"
                       onTextsChange={setCanvasTexts}
                       onImagesChange={setCanvasImages}
                       onSelectionChange={handleSelectionChange}
                     />
                   </div>
+                  )}
                   </div>
                 </div>
 
