@@ -139,7 +139,7 @@ const mockProduct = {
 };
 
 /*
-const sampleCustomisableProduct = {
+const samplecustomisableProduct = {
   variantId: ,
   angles: , // this is an array only using one for now
 }
@@ -167,7 +167,6 @@ export default function Customiser({ customisableProduct }) {
 
   //product data
   const [product, setProduct] = useState(mockProduct);
-  const { CustomisableProduct } = useLoaderData();
 
   //angleSelector
   const [views, setViews] = useState(["Front"]);
@@ -196,16 +195,16 @@ export default function Customiser({ customisableProduct }) {
 
   //Hooks for handling cart information
 useEffect(() => {
-  if (!CustomisableProduct?.shopifyId) return;
+  if (!customisableProduct?.variantId) return;
 
   const loadProduct = async () => {
     try {
-      const prod = await fetchProduct(CustomisableProduct.shopifyId);
+      const prod = await fetchProduct(customisableProduct.variantId);
 
       setProduct({
         name: prod.title,
         basePrice: prod.variants?.edges?.[0]?.node?.price?.amount || 0,
-        image: CustomisableProduct.imageUrl, // fallback from Prisma DB
+        image: customisableProduct.imageUrl, // fallback from Prisma DB
         reviewCount: 245, // maybe replace with real reviews later
         minOrderQuantity: 1,
         availableColors: [
@@ -242,7 +241,7 @@ useEffect(() => {
   };
 
   loadProduct();
-}, [CustomisableProduct?.shopifyId]);
+}, [customisableProduct?.variantId]);
 
 
 
@@ -444,10 +443,10 @@ useEffect(() => {
                       className="z-10"
                       />
 
-                  <div style={{ width: `${customisableProduct.designAreaW}px`, height: `${customisableProduct.designAreaH}px`, top: `${customisableProduct.designAreaY}px`, left: `${CustomisableProduct.designAreaX}px`, boxSizing: "border-box",}} className="absolute bg-gray-50 rounded-lg border-2 flex justify-center items-center overflow-hidden p-0 m-0">
+                  <div style={{ width: `${customisableProduct.designAreaW}px`, height: `${customisableProduct.designAreaH}px`, top: `${customisableProduct.designAreaY}px`, left: `${customisableProduct.designAreaX}px`, boxSizing: "border-box",}} className="absolute bg-gray-50 rounded-lg border-2 flex justify-center items-center overflow-hidden p-0 m-0">
                     <DesignArea
                       ref={designAreaRef}
-                      coords={{ x: 0, y: 0, width: CustomisableProduct.designAreaW, height: CustomisableProduct.designAreaH }}
+                      coords={{ x: 0, y: 0, width: customisableProduct.designAreaW, height: customisableProduct.designAreaH }}
                       className="w-full h-full m-0 p-0"
                       onTextsChange={setCanvasTexts}
                       onImagesChange={setCanvasImages}
