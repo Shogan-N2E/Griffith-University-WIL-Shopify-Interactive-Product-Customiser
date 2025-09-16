@@ -10,18 +10,18 @@ import {
 } from "@shopify/polaris";
 import { TitleBar } from "@shopify/app-bridge-react";
 import { useFetcher } from "@remix-run/react";
-
 import { authenticate } from "../shopify.server";
 import prisma from "../db.server";
-
 import ProductSelector from "../utils/ProductSelector";
 import ImagePopup from "../utils/ImagePopup";
 
+//Ensures the request is authenticated with Shopify before rendering
 export const loader = async ({ request }) => {
   await authenticate.admin(request);
   return null;
 };
 
+//Handles saving/updating a customisable product in Prisma
 export const action = async ({ request }) => {
   await authenticate.admin(request);
 
@@ -33,7 +33,7 @@ export const action = async ({ request }) => {
 
   const product = JSON.parse(raw);
 
-  //TO FIX:Image gets squished by popout window, so difficult to get an accurate image size in customiser, fix and remove hard code
+  // Persist product in database (update if exists, otherwise create new record)
   await prisma.CustomisableProduct.upsert({
     where: { shopifyId: product.id },
     update: {
@@ -41,8 +41,8 @@ export const action = async ({ request }) => {
       itemName: product.title,
       designAreaX: product.selectionBox.x,
       designAreaY: product.selectionBox.y,
-      designAreaW: product.selectionBox.width + 23.76,
-      designAreaH: product.selectionBox.height + 12,
+      designAreaW: product.selectionBox.width,
+      designAreaH: product.selectionBox.height,
     },
     create: {
       shopifyId: product.id,
@@ -50,20 +50,21 @@ export const action = async ({ request }) => {
       imageUrl: product.image,
       designAreaX: product.selectionBox.x,
       designAreaY: product.selectionBox.y,
-      designAreaW: product.selectionBox.width + 23.76,
-      designAreaH: product.selectionBox.height + 12,
+      designAreaW: product.selectionBox.width,
+      designAreaH: product.selectionBox.height,
     },
   });
 
   return { success: true };
 };
 
+// Main display component 
 export default function Admin() {
   const [customisableProduct, setCustomisableProduct] = useState(null);
   const [showBanner, setShowBanner] = useState(false);
   const fetcher = useFetcher();
 
-  // Show banner on success
+  /// Show success banner briefly when a product is saved
   useEffect(() => {
     if (fetcher.data?.success) {
       setShowBanner(true);
@@ -72,7 +73,7 @@ export default function Admin() {
     }
   }, [fetcher.data]);
 
-  // Call this on button click to save
+  // Trigger save via Remix fetcher when user clicks "Save"
   const handleSaveProduct = () => {
     if (!customisableProduct) return;
     fetcher.submit(
@@ -86,6 +87,7 @@ export default function Admin() {
       <TitleBar title="Product Customiser Admin Interface" />
       <BlockStack gap="200">
         <Layout>
+          {/* Product selection card */}
           <Layout.Section>
             <Card>
               <BlockStack gap="500">
@@ -97,6 +99,7 @@ export default function Admin() {
             </Card>
           </Layout.Section>
 
+          {/* Design area selection card */}
           <Layout.Section>
             <Card>
               <Text as="h2" variant="headingMd">
@@ -119,6 +122,7 @@ export default function Admin() {
                   No product selected.
                 </Text>
               )}
+              {/* Normalised coordinates for selected design area */}
               {customisableProduct?.selectionBox && (
                 <div>
                   <p>x: {customisableProduct.selectionBox.x}</p>
@@ -130,6 +134,7 @@ export default function Admin() {
             </Card>
           </Layout.Section>
 
+          {/* Save / publish card */}
           <Layout.Section>
             <Card>
               <Text as="h2" variant="headingMd">
@@ -145,7 +150,8 @@ export default function Admin() {
                   Save Customisable Product
                 </Button>
               )}
-
+              
+              {/* Temporary success banner */}
               {showBanner && (
                 <Banner
                   title="Saved successfully"

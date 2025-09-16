@@ -1,14 +1,31 @@
 import { useRef, useState, useEffect } from "react";
 
-// Function to normalize angle to -180 ~ 180 degrees
+// Utility function to normalize an angle to the range [-180, 180].
+// Ensures rotations don’t accumulate beyond full circles.
 const normalizeAngle = (angle) => {
   while (angle > 180) angle -= 360;
   while (angle < -180) angle += 360;
   return angle;
 };
 
-// Individual image element component (rendered inside SVG)
+/* 
+-----Component Handling Design Images-----
+* Supports dragging, resizing, rotating, selecting, and deleting.
+* Props:
+*  svgRef: reference to the parent SVG element
+*  id: unique identifier for this image
+*  x, y: position in the SVG
+*  src: image source
+*  width, height: dimensions of the image
+*  rotation: rotation angle (in degrees)
+*  visible: whether the image is rendered
+*  onPositionChange, onSizeChange, onRotationChange: callbacks for updates
+*  onDelete: callback for deleting the image <ADD CONTEXT HERE>
+*  onClick: callback when the image is clicked
+*  isSelected: whether the image is selected (shows handles if true)
+*/
 export function ImageItem({
+  svgRef,
   id,
   x = 0,
   y = 0,
@@ -24,15 +41,25 @@ export function ImageItem({
   onClick,
   isSelected = false,
 }) {
+
+  // Internal state tracking interaction modes
   const [isDragging, setIsDragging] = useState(false);
   const [isResizing, setIsResizing] = useState(false);
   const [isRotating, setIsRotating] = useState(false);
+
+  // Stores initial values when a drag/resize/rotate starts
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
   const [startPos, setStartPos] = useState({ x: 0, y: 0 });
   const [startSize, setStartSize] = useState({ width: 0, height: 0 });
   const [startRotation, setStartRotation] = useState(0);
   const [resizeHandle, setResizeHandle] = useState(null);
 
+  // Clamp helper to keep values within min/max boundaries
+  function clamp(value, min, max) {
+    return Math.min(Math.max(value, min), max);
+  }
+
+  // Handle image drag start
   const handleMouseDown = (e) => {
     e.stopPropagation();
     
@@ -40,7 +67,7 @@ export function ImageItem({
     setDragStart({ x: e.clientX, y: e.clientY });
     setStartPos({ x, y });
   };
-
+// Handle resize start on one of the corner handles
   const handleResizeMouseDown = (e, handle) => {
     e.stopPropagation();
     
@@ -51,6 +78,7 @@ export function ImageItem({
     setStartSize({ width, height });
   };
 
+  // Handle rotate start via the rotation handle
   const handleRotateMouseDown = (e) => {
     e.stopPropagation();
     
@@ -69,20 +97,28 @@ export function ImageItem({
     setStartRotation(rotation);
   };
 
+  // Handle mouse move while dragging, resizing, or rotating
   const handleMouseMove = (e) => {
     if (isDragging && !isResizing && !isRotating) {
-  // Move image
+  //-----Dragging-----
       const deltaX = e.clientX - dragStart.x;
       const deltaY = e.clientY - dragStart.y;
       
-      const newX = startPos.x + deltaX;
-      const newY = startPos.y + deltaY;
+      
+      const parentRect = svgRef.current.getBoundingClientRect();
+
+      let newX = startPos.x + deltaX;
+      let newY = startPos.y + deltaY;
+      
+      // Clamp within SVG boundaries
+      newX = clamp(newX, -startPos.x / 2, parentRect.width - startPos.x / 2);
+      newY = clamp(newY, -startPos.y / 2, parentRect.height - startPos.y / 2);
       
       if (onPositionChange) {
         onPositionChange(id, newX, newY);
       }
     } else if (isResizing) {
-  // Resize image
+  //-----Resizing----
       const deltaX = e.clientX - dragStart.x;
       const deltaY = e.clientY - dragStart.y;
       
@@ -91,6 +127,8 @@ export function ImageItem({
       let newX = startPos.x;
       let newY = startPos.y;
 
+      
+  // Adjust size and/or position depending on which handle is grabbed
       switch (resizeHandle) {
   case 'se': // bottom right
           newWidth = Math.max(20, startSize.width + deltaX);
@@ -118,7 +156,7 @@ export function ImageItem({
         onSizeChange(id, newWidth, newHeight, newX, newY);
       }
     } else if (isRotating) {
-  // Image rotation - improved calculation for smooth rotation
+  //-----Rotating-----
       const centerX = x + width / 2;
       const centerY = y + height / 2;
       
@@ -146,6 +184,7 @@ export function ImageItem({
     }
   };
 
+  // End drag/resize/rotate when mouse released
   const handleMouseUp = () => {
     setIsDragging(false);
     setIsResizing(false);
@@ -153,6 +192,7 @@ export function ImageItem({
     setResizeHandle(null);
   };
 
+  // Attach global mouse listeners during interaction
   useEffect(() => {
     if (isDragging || isResizing || isRotating) {
       document.addEventListener('mousemove', handleMouseMove);
@@ -169,6 +209,7 @@ export function ImageItem({
 
   return (
     <g>
+      {/* The actual image element rendered inside the SVG */}
       <image
         href={src}
         x={x}
@@ -184,10 +225,10 @@ export function ImageItem({
         }}
       />
       
-  {/* Show border and resize handles for selected image */}
+  {/* If selected, render visual aids: selection border, rotation, resize handles */}
       {isSelected && (
         <g onClick={(e) => e.stopPropagation()}>
-          {/* Selection border - exactly same size as image */}
+          {/* Selection border*/}
           <rect
             x={x}
             y={y}
@@ -201,7 +242,7 @@ export function ImageItem({
             style={{ pointerEvents: "none" }}
           />
           
-          {/* Rotation handle - 20px above the top center of the image */}
+          {/* Rotation handle */}
           <g transform={`rotate(${rotation} ${x + width/2} ${y + height/2})`}>
             {/* Rotation handle connector line */}
             <line
@@ -227,7 +268,7 @@ export function ImageItem({
             />
           </g>
 
-          {/* Resize handles - positioned exactly at the corners of the image */}
+          {/* Resize handles*/}
           <g transform={`rotate(${rotation} ${x + width/2} ${y + height/2})`}>
             {/* Top-left */}
             <rect
@@ -291,7 +332,11 @@ export function ImageItem({
   );
 }
 
-// Image upload and management component
+// Component handling image upload logic.
+// Provides hidden file input for selecting images and passes uploaded
+// image metadata (position, size, rotation) back to parent.
+// Props:
+// - onImageAdd: callback receiving new image object
 export default function ImageUploader({ onImageAdd }) {
   const fileInputRef = useRef(null);
 
@@ -300,6 +345,7 @@ export default function ImageUploader({ onImageAdd }) {
     fileInputRef.current?.click();
   };
 
+  // Handle file selection event
   const handleFileSelect = (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -310,15 +356,15 @@ export default function ImageUploader({ onImageAdd }) {
       return;
     }
 
-  // Convert file to DataURL
+    // Convert file to base64 DataURL for use as `src`
     const reader = new FileReader();
     reader.onload = (event) => {
       const dataURL = event.target.result;
       
-  // Create Image object to check image size
+      // Load image object to check dimensions
       const img = new Image();
       img.onload = () => {
-  // Resize to appropriate size (max 200px)
+        // Constrain image size to max 200px
         let newWidth = img.width;
         let newHeight = img.height;
         
@@ -329,7 +375,7 @@ export default function ImageUploader({ onImageAdd }) {
           newHeight = newHeight * ratio;
         }
 
-  // Pass new image data to parent component
+        // Construct new image object with default position and rotation
         const newImage = {
           id: Date.now(), // Temporary ID (UUID recommended in production)
           src: dataURL,
@@ -356,7 +402,7 @@ export default function ImageUploader({ onImageAdd }) {
 
   return (
     <>
-  {/* Hidden file input */}
+      {/* Hidden file input for uploads */}
       <input
         ref={fileInputRef}
         type="file"
@@ -364,24 +410,24 @@ export default function ImageUploader({ onImageAdd }) {
         style={{ display: 'none' }}
         onChange={handleFileSelect}
       />
-      
-  {/* Return image upload trigger function */}
-  {/* Actual button is rendered by parent and calls this function */}
-      <div style={{ display: 'none' }}>
-  {/* This component only provides logic, UI is managed by parent */}
-      </div>
+
+      {/* Component provides only upload logic; UI handled by parent */}
+      <div style={{ display: 'none' }} />
     </>
   );
 }
 
-// Image upload hook (for simpler usage)
+// Hook encapsulating image upload behavior for reuse.
+// Provides a trigger function and a hidden file input element generator.
 export function useImageUpload() {
   const fileInputRef = useRef(null);
-
+  
+  // Expose a function to trigger upload dialog
   const triggerImageUpload = () => {
     fileInputRef.current?.click();
   };
 
+  // Expose a factory for creating the hidden file input
   const createFileInput = (onImageAdd) => (
     <input
       ref={fileInputRef}
@@ -391,7 +437,7 @@ export function useImageUpload() {
       onChange={(e) => {
         const file = e.target.files[0];
         if (!file || !file.type.startsWith('image/')) {
-          if (file) alert('이미지 파일만 업로드 가능합니다.');
+          if (file) alert("Only image files can be uploaded");
           return;
         }
 
@@ -426,6 +472,7 @@ export function useImageUpload() {
           img.src = dataURL;
         };
         reader.readAsDataURL(file);
+        // Reset input for re-selecting same file
         e.target.value = '';
       }}
     />

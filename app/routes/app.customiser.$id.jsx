@@ -1,16 +1,6 @@
 import { useEffect, useState, useRef } from "react";
-// Importing various icons from lucide-react for UI buttons and controls
-import {
-  Layers, 
-  Check,
-  Image,
-  Type,
-} from "lucide-react";
 
-
-// Import team member's canvas components
-import DesignArea from "../utils/DesignArea";
-import { useImageUpload } from "../utils/Image";
+// Imports for data fetching, UI panels, and canvas components
 import StorefrontFetch from "../utils/ShopifyFetch_Storefront";
 import { getProductById } from "../utils/PrismaFetch";
 import { useLoaderData } from "react-router-dom";
@@ -19,12 +9,16 @@ import TextStyleSidebar from "../components/TextStyleSidebar";
 import FlairBanner from "../components/Banner";
 import Toolbar from "../components/Toolbar";
 import InformationSidebar from "../components/InformationSidebar";
+import LayerPanel from "../components/LayerPanel";
+import CenterCanvas from "../components/CanvasDisplay";
 
+// Loader fetches product metadata from Prisma database by ID
 export async function loader({params}) {
   const prismaData = await getProductById(Number(params.id));
   return { prismaData };
 }
 
+// Queries Shopify Storefront API for full product details
 async function fetchProduct(productId) {
   const query = `
     query getProduct($id: ID!) {
@@ -87,7 +81,7 @@ async function fetchProduct(productId) {
       throw new Error(userErrors.map(e => e.message).join(", "));
     }
 
-    // If everything is fine, return the cart
+    // Return full product node from Shopify
     return response.data.node;
 
   } catch (error) {
@@ -96,143 +90,93 @@ async function fetchProduct(productId) {
   }
 }
 
-// Tools available for customizing product design
-const designTools = [
-  { icon: Image, label: "Image" },
-  { icon: Type, label: "Text" },
-];
+const TempVariantID = "gid://shopify/ProductVariant/51345181180135";
 
-// CSS keyframes for "shaking" heart animation
-const shakeKeyframes = `
-@keyframes shake {
-  0% { transform: rotate(0deg); }
-  20% { transform: rotate(-15deg); }
-  40% { transform: rotate(10deg); }
-  60% { transform: rotate(-10deg); }
-  80% { transform: rotate(5deg); }
-  100% { transform: rotate(0deg); }
-}
-`;
-
-// Component to inject shake animation CSS into the page
-function HeartShakeStyle() {
-  return <style>{`.animate-shake { animation: shake 0.4s; }\n${shakeKeyframes}`}</style>;
-}
-
-
-
-// Example product data (would normally be fetched from Shopify API)
-const mockProduct = {
-  name: "Custom T-Shirt",
-  basePrice: "15.99",
-  image: "no image",
-  reviewCount: 245,
-  minOrderQuantity: 1,
-  availableColors: [
-    { name: "White", hex: "#FFFFFF" },
-    { name: "Black", hex: "#000000" },
-    { name: "Red", hex: "#FF0000" },
-    { name: "Blue", hex: "#0000FF" },
-    { name: "Green", hex: "#00FF00" },
-    { name: "Yellow", hex: "#FFFF00" },
-    { name: "Purple", hex: "#800080" },
-    { name: "Orange", hex: "#FFA500" },
-    { name: "Pink", hex: "#FFC0CB" },
-    { name: "Gray", hex: "#808080" },
-  ],
-  availableSizes: ["S", "M", "L", "XL"]
-};
-
+// Main product customiser view
 export default function Customiser() {
-// State for product selections and UI
-  const [showLayerPanel, setShowLayerPanel] = useState(false);
-  const [selectedLayerId, setSelectedLayerId] = useState(null);
-  const [selectedVariant, setSelectedVariant] = useState("gid://shopify/ProductVariant/51345181180135");
-
-  //product data
-  const [product, setProduct] = useState(mockProduct);
   const { prismaData } = useLoaderData();
 
-  //angleSelector
-  const [views, setViews] = useState(["Front"]);
-  const [angleImages, setAngleImages] = useState([]);
+  //-----States-----
+  const [showLayerPanel, setShowLayerPanel] = useState(false); // Layer panel toggle.
+  const [selectedLayerId, setSelectedLayerId] = useState(null); // Active layer.
+  const [imageDims, setImageDims] = useState({ width: 0, height: 0 }); // Product image dimensions.
+  const [variant, setVariant] = useState(TempVariantID); // Product variant ID.
+  const [views, setViews] = useState(["Front"]); // Angles
+  const [angleImages, setAngleImages] = useState([]); // Angle's image urls.
+  const [canvasTexts, setCanvasTexts] = useState([]); // Text Objects
+  const [canvasImages, setCanvasImages] = useState([]); //Image Objects
+  //Product data
+  const [product, setProduct] = useState({
+    name: "Cant find product",
+    basePrice: 0,
+    image: "",
+    minimumQuantity: "",
+    availableForSale: false
+  });
 
-    // Ref for design area to access team member's canvas functions
-  const designAreaRef = useRef(null);
-  
-  // Canvas texts state (synced with DesignArea)
-  const [canvasTexts, setCanvasTexts] = useState([]);
+  // Refs
+  const imgRef = useRef(null); //reference of the image dimensions
+  const designAreaRef = useRef(null); //reference for the designarea
 
-  // Canvas images state
-  const [canvasImages, setCanvasImages] = useState([]);
+  /*
+  * Pulls data of the product and stores it 
+  * Updates on prisma database or variant id changes
+  */ 
+  useEffect(() => {
+    if (!prismaData?.shopifyId || !variant) return;
 
-  // Image upload hook
-  const { triggerImageUpload, createFileInput } = useImageUpload();
+    const loadProduct = async () => {
+      try {
+        const prod = await fetchProduct(prismaData.shopifyId);
+        // Find selected variant in Shopify response
+        const variantNode = prod.variants?.edges?.find(
+          edge => edge.node.id === variant
+        )?.node;
+        console.log(variant);
+        // Set product image, based on priority of image source found.
+        const fallbackImage = "/no-image-found.png"; // static asset in /public
+        const variantImage = variantNode?.image?.url || null;
+        const productImage = prod.images?.edges?.[0]?.node?.url || null;
+        const prismaImage = prismaData?.imageUrl || null;
 
-   // Example layer data for design editing
-  const [layers, setLayers] = useState([
-    { id: 1, type: "image", name: "Logo", visible: true, locked: false },
-    { id: 2, type: "text", name: "Text", visible: true, locked: false },
-    { id: 3, type: "image", name: "Decoration", visible: true, locked: false },
-    { id: 4, type: "text", name: "Slogan", visible: true, locked: false }
-  ]);
+        const chosenImage =
+          variantImage || productImage || prismaImage || fallbackImage;
 
-  
-  //Hooks for handling cart information
-useEffect(() => {
-  if (!prismaData?.shopifyId) return;
+        // Build product object with Shopify + Prisma data
+        setProduct({
+          name: prod.title,
+          basePrice: variantNode?.price?.amount || prod.variants?.edges?.[0]?.node?.price?.amount || 0,
+          image: chosenImage,
+          minimumQuantity: prismaData?.minQuantity || 1,
+          available: variantNode?.availableForSale || true,
+          options: variantNode?.selectedOptions || "",
+        });
 
-  const loadProduct = async () => {
-    try {
-      const prod = await fetchProduct(prismaData.shopifyId);
+        // Extract all product images for angle selector (if any)
+          setAngleImages([chosenImage]); //DEBUG: Set to main image until angles are introduced 
 
-      setProduct({
-        name: prod.title,
-        basePrice: prod.variants?.edges?.[0]?.node?.price?.amount || 0,
-        image: prismaData.imageUrl, // fallback from Prisma DB
-        reviewCount: 245, // maybe replace with real reviews later
-        minOrderQuantity: 1,
-        availableColors: [
-          { name: "White", hex: "#FFFFFF" },
-          { name: "Black", hex: "#000000" },
-          { name: "Red", hex: "#FF0000" },
-          { name: "Blue", hex: "#0000FF" },
-          { name: "Green", hex: "#00FF00" },
-          { name: "Yellow", hex: "#FFFF00" },
-          { name: "Purple", hex: "#800080" },
-          { name: "Orange", hex: "#FFA500" },
-          { name: "Pink", hex: "#FFC0CB" },
-          { name: "Gray", hex: "#808080" },
-        ],
-        availableSizes: ["S", "M", "L", "XL"],
-      });
-
-      if (prod.variants?.edges?.length > 0) {
-        setSelectedVariant(prod.variants.edges[0].node.id);
+      } catch (err) {
+        console.error("Failed to fetch product:", err);
       }
+    };
 
-      // Extract image URLs from Shopify response
-      if (prod.images?.edges?.length) {
-        const imageUrls = prod.images.edges.map(edge => edge.node.url);
-        setAngleImages(imageUrls);
-        console.log(imageUrls);
-      } else {
-        setAngleImages([]); // no images available
-        console.log("fetch broke");
-      }
-    } catch (err) {
-      console.error("Failed to fetch product:", err);
+    loadProduct();
+  }, [prismaData?.shopifyId, variant]);
+
+// Update canvas dimensions on window resize
+  useEffect(() => {
+  const handleResize = () => {
+    if (imgRef.current) {
+      const rect = imgRef.current.getBoundingClientRect();
+      setImageDims({ width: rect.width, height: rect.height });
     }
   };
-
-  loadProduct();
-}, [prismaData?.shopifyId]);
-
-
+  window.addEventListener("resize", handleResize);
+  return () => window.removeEventListener("resize", handleResize);
+  }, []);
 
 
-
-  // Use canvas texts and images as layers instead of fake data
+  // Build a list of layers for LayerPanel from canvas state
   const displayLayers = (() => {
     const textLayers = canvasTexts.map(text => ({
       id: `text-${text.id}`,
@@ -247,17 +191,17 @@ useEffect(() => {
       id: `image-${image.id}`,
       type: "image", 
       name: "Image",
-  src: image.src, // Add image source
+      src: image.src,
       visible: image.visible,
       locked: false,
       originalId: image.id
     }));
 
     const allLayers = [...textLayers, ...imageLayers];
-    return allLayers.length > 0 ? allLayers : layers;
+    return allLayers.length > 0 ? allLayers : [];
   })();
 
-  // Layer visibility toggle function
+ // Toggle layer visibility in the canvas.
   const toggleLayerVisible = (id) => {
     if (id.startsWith('text-')) {
       const originalId = parseInt(id.replace('text-', ''));
@@ -269,28 +213,17 @@ useEffect(() => {
       if (designAreaRef.current?.toggleImageVisibility) {
         designAreaRef.current.toggleImageVisibility(originalId);
       }
-    } else {
-      // Fallback for fake layers
-      setLayers((prev) => prev.map(layer =>
-        layer.id === id ? { ...layer, visible: !layer.visible } : layer
-      ));
     }
   };
 
-  // Handle selection change from design area
+  // Sync object selection to UI.
   const handleSelectionChange = (selection) => {
-    if (selection) {
-      if (selection.type === 'text') {
-        setSelectedLayerId(`text-${selection.id}`);
-      } else if (selection.type === 'image') {
-        setSelectedLayerId(`image-${selection.id}`);
-      }
-    } else {
-      setSelectedLayerId(null);
-    }
+    if (!selection) return setSelectedLayerId(null);
+    if (selection.type === 'text') setSelectedLayerId(`text-${selection.id}`);
+    if (selection.type === 'image') setSelectedLayerId(`image-${selection.id}`);
   };
 
-  // Handle image addition
+  // Add image to canvas and local state
   const handleImageAdd = (imageData) => {
     setCanvasImages(prev => [...prev, imageData]);
     if (designAreaRef.current?.addImage) {
@@ -298,150 +231,45 @@ useEffect(() => {
     }
   };
 
-
-
   return (
     <>
-      <HeartShakeStyle />
-      {/* Hidden file input for image upload */}
-      {createFileInput(handleImageAdd)}
       <div className="h-screen flex flex-col bg-white font-inter overflow-hidden">
-        {/* Header */}
+        {/* Top banner */}
         <FlairBanner />
 
-        {/* Main Layout */}
+        {/* Main layout split into left, center, right sections */}
         <div className="w-full flex gap-0 overflow-hidden flex-1 h-0">
           <div className="flex w-full h-full min-h-0 justify-between">
-            {/* Toolbar + Left + Center + View Controls */}
+            {/* Left + Center + Toolbar cluster */}
             <div className="flex flex-col flex-1 min-w-0">
               {/* Toolbar */}
-              <Toolbar />
-              
-              {/* Left+Center+View Controls Row */}
+              <Toolbar /> 
               <div className="flex flex-1 min-h-0 h-0">
-                {/* Left Side Panel */}
-                <div className="w-48 bg-[#ECDBEF] flex flex-col items-center justify-start relative h-full min-h-0">
-                  {/* Design Tools */}
-                  <div className="flex flex-col items-center mt-2">
-                    <h3 className="font-extrabold text-gray-900 mb-4 text-lg">Add Designs</h3>
-                    <div className="grid grid-cols-2 gap-3">
-                      {designTools.map((tool, index) => (
-                        <button
-                          key={index}
-                          className="flex flex-col items-center p-3 bg-white border-2 border-black hover:border-purple-600 rounded-lg transition-colors hover:shadow-md hover:scale-105 focus:outline-none focus:ring-2 focus:ring-purple-400"
-                          tabIndex={0}
-                          onClick={async () => {
-                            if (tool.label === "Text" && designAreaRef.current?.addText) {
-                              designAreaRef.current.addText();
-                            } else if (tool.label === "Image") {
-                              triggerImageUpload();
-                            }
-                          }}
-                        >
-                      <tool.icon className="w-5 h-5  mb-1 group-hover:text-purple-800 transition-colors" />
-                      <span className="text-xs font-medium text-gray-700 group-hover:text-purple-800 transition-colors">{tool.label}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-                  <div className="flex flex-col space-y-3 mt-8 w-full items-center">
-                    <button className="w-36 h-12 bg-white border-2 border-black hover:border-purple-600 flex flex-row items-center justify-start rounded-full shadow-none px-4 text-lg font-extrabold gap-2">
-                      <Check className="w-6 h-6 mr-2" />
-                      <span className="font-extrabold text-black text-lg">Check</span>
-                    </button>
-                    <button
-                      className={`w-36 h-12 bg-white border-2 ${showLayerPanel ? 'border-purple-600' : 'border-black'} hover:border-purple-600 flex flex-row items-center justify-start rounded-full shadow-none px-4 text-lg font-extrabold gap-2`}
-                      onClick={() => setShowLayerPanel((prev) => !prev)}
-                    >
-                      <Layers className={`w-6 h-6 mr-2 ${showLayerPanel ? 'text-purple-600' : 'text-black'}`} />
-                      <span className={`font-extrabold text-lg ${showLayerPanel ? 'text-purple-600' : 'text-black'}`}>Layer</span>
-                      <span className={`text-base ml-2 ${showLayerPanel ? 'text-purple-600' : 'text-black'}`}>{showLayerPanel ? '▲' : '▼'}</span>
-                    </button>
-                    
-                    {/* Layer Panel */}
-                    {showLayerPanel && (
-                      <div className="w-44 min-h-[110px] bg-transparent rounded-2xl mt-3 flex flex-col gap-2 p-2 border-2 border-purple-600 shadow-lg">
-                        {displayLayers.map((layer) => {
-                          const isSelected = selectedLayerId === layer.id;
-                          return (
-                            <div
-                              key={layer.id}
-                              className={`flex items-center justify-between pr-2 py-1 rounded-full border-2 bg-white cursor-pointer transition-all min-h-[44px] h-[52px] relative
-                                ${isSelected ? 'border-pink-400 bg-pink-50' : 'border-black'}`}
-                              onClick={() => {
-                                setSelectedLayerId(layer.id);
-                                // Select the corresponding element also in the design area
-                                if (layer.type === "text" && designAreaRef.current?.selectTextFromLayer) {
-                                  designAreaRef.current.selectTextFromLayer(layer.originalId);
-                                } else if (layer.type === "image" && designAreaRef.current?.selectImageFromLayer) {
-                                  designAreaRef.current.selectImageFromLayer(layer.originalId);
-                                }
-                              }}
-                              style={{ boxShadow: '0 1px 2px 0 rgba(0,0,0,0.04)' }}
-                            >
-                              <span className="h-10 flex items-center justify-center bg-gray-100 rounded-full border border-gray-300 flex-1 ml-2 mr-2 px-2 min-w-0">
-                                {layer.type === "image" && layer.src ? (
-                                  <img 
-                                    src={layer.src} 
-                                    alt="layer preview"
-                                    className="w-full h-full object-cover rounded-full"
-                                  />
-                                ) : (
-                                  <span className="text-xs truncate text-center">{layer.name}</span>
-                                )}
-                              </span>
-                              <button
-                                type="button"
-                                className="focus:outline-none flex-shrink-0"
-                                onClick={e => {
-                                  e.stopPropagation();
-                                  toggleLayerVisible(layer.id);
-                                }}
-                              >
-                                {layer.visible ? (
-                                  <svg width="22" height="22" fill="none" viewBox="0 0 24 24" stroke="currentColor" className="inline-block align-middle text-black">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
-                                  </svg>
-                                ) : (
-                                  <svg width="22" height="22" fill="none" viewBox="0 0 24 24" stroke="currentColor" className="inline-block align-middle text-black">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17.94 17.94A10.05 10.05 0 0 1 12 19c-4.477 0-8.268-2.943-9.542-7a9.956 9.956 0 0 1 4.422-5.568M6.1 6.1A9.956 9.956 0 0 1 12 5c4.478 0 8.268 2.943 9.542 7a9.97 9.97 0 0 1-4.293 5.428" />
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9.53 9.53A3 3 0 0 0 12 15a3 3 0 0 0 2.47-5.47" />
-                                    <line x1="3" y1="3" x2="21" y2="21" strokeWidth="2" stroke="#000" />
-                                  </svg>
-                                )}
-                              </button>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                </div>
-                
-                {/* Center Canvas */}
-                <div className="flex-1 flex justify-center items-center relative bg-white">
-                  <div className="relative">
-                    <img
-                      src={prismaData.imageUrl}
-                      style={{ width: 600, height: "auto", display: "block" }}
-                      className="z-10"
-                      />
-                  
-                  <div style={{ width: `${prismaData.designAreaW}px`, height: `${prismaData.designAreaH}px`, top: `${prismaData.designAreaY}px`, left: `${prismaData.designAreaX}px`, boxSizing: "border-box",}} className="absolute bg-gray-50 rounded-lg border-2 flex justify-center items-center overflow-hidden p-0 m-0">
-                    <DesignArea
-                      ref={designAreaRef}
-                      coords={{ x: 0, y: 0, width: prismaData.designAreaW, height: prismaData.designAreaH }}
-                      className="w-full h-full m-0 p-0"
-                      onTextsChange={setCanvasTexts}
-                      onImagesChange={setCanvasImages}
-                      onSelectionChange={handleSelectionChange}
-                    />
-                  </div>
-                  </div>
-                </div>
-                
-                {/* View Controls */}
+                {/* Left Panel: Layer management */}
+                <LayerPanel
+                  showLayerPanel={showLayerPanel}
+                  setShowLayerPanel={setShowLayerPanel}
+                  displayLayers={displayLayers}
+                  selectedLayerId={selectedLayerId}
+                  setSelectedLayerId={setSelectedLayerId}
+                  toggleLayerVisible={toggleLayerVisible}
+                  designAreaRef={designAreaRef}
+                  handleImageAdd={handleImageAdd}
+                />
+
+                {/* Center: main design canvas */}
+                <CenterCanvas
+                  prismaData={prismaData}
+                  imgRef={imgRef}
+                  imageDims={imageDims}
+                  setImageDims={setImageDims}
+                  designAreaRef={designAreaRef}
+                  handleSelectionChange={handleSelectionChange}
+                  setCanvasTexts={setCanvasTexts}
+                  setCanvasImages={setCanvasImages}
+                />
+
+                {/* Right of canvas: angle selector */}
               <AngleSelector
                 views= {views}
                 images= {angleImages}
@@ -450,7 +278,7 @@ useEffect(() => {
               </div>
             </div>
             
-            {/* Right Sidebar */}
+            {/* Right Sidebar: Design tools if object is selected, otherwise product information.*/}
               <div className="w-[30rem] bg-white border-l border-gray-200 overflow-y-auto h-full min-h-0 flex flex-col">
               {selectedLayerId && selectedLayerId.startsWith("text-") ? (
                 <TextStyleSidebar 
@@ -472,9 +300,9 @@ useEffect(() => {
                 />
               ) : (
                 <InformationSidebar 
-                pullProduct={product}
-                variantId={selectedVariant}
-                layerInfo={displayLayers}
+                product={product}
+                variant={variant}
+                displayLayers={displayLayers}
                 />
               )}
             </div>

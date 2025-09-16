@@ -22,6 +22,7 @@ export default function Toolbar(){
                 {/* Toolbar Icons Groups */}
                 <div className="flex flex-col items-center gap-0">
                 <div className="flex items-center gap-4">
+                    {/* Revert */}
                     <div className="relative flex flex-col items-center group">
                     <div className="flex items-center justify-center rounded-full transition-all duration-150 hover:bg-purple-50 hover:scale-105">
                         <RotateCcw className="w-7 h-7 text-gray-700 hover:text-purple-600 cursor-pointer" />
@@ -32,7 +33,7 @@ export default function Toolbar(){
                 </div>
                 
                 <div className="h-6 w-px bg-gray-300 mx-2" />
-                
+                {/* Undo / Redo */}
                 <div className="flex items-center gap-4">
                 <div className="relative flex flex-col items-center group">
                     <div className="flex items-center justify-center rounded-full transition-all duration-150 hover:bg-purple-50 hover:scale-105">
@@ -49,7 +50,8 @@ export default function Toolbar(){
                 </div>
                 
                 <div className="h-6 w-px bg-gray-300 mx-2" />
-                
+
+                {/* Zoom in / Zoom out */}
                 <div className="flex items-center gap-4">
                 <div className="relative flex flex-col items-center group">
                     <div className="flex items-center justify-center rounded-full transition-all duration-150 hover:bg-purple-50 hover:scale-105">
@@ -66,7 +68,8 @@ export default function Toolbar(){
                 </div>
                 
                 <div className="h-6 w-px bg-gray-300 mx-2" />
-                
+
+                {/* Delete */}
                 <div className="flex items-center gap-4">
                 <div className="relative flex flex-col items-center group">
                     <div className="flex items-center justify-center rounded-full transition-all duration-150 hover:bg-purple-50 hover:scale-105">
@@ -77,7 +80,8 @@ export default function Toolbar(){
                 </div>
                 
                 <div className="h-6 w-px bg-gray-300 mx-2" />
-                
+
+                {/* Layer Forwards / Layer Back */}
                 <div className="flex items-center gap-4">
                 <div className="relative flex flex-col items-center group">
                     <div className="flex items-center justify-center rounded-full transition-all duration-150 hover:bg-purple-50 hover:scale-105">
@@ -94,7 +98,8 @@ export default function Toolbar(){
                 </div>
                 
                 <div className="h-6 w-px bg-gray-300 mx-2" />
-                
+
+                {/* Flip Horizontal / Flip Vertical / Duplicate Layer */}
                 <div className="flex items-center gap-4">
                 <div className="relative flex flex-col items-center group">
                     <div className="flex items-center justify-center rounded-full transition-all duration-150 hover:bg-purple-50 hover:scale-105">

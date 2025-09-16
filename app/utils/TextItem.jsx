@@ -1,5 +1,25 @@
 import React, { useState, useRef, useEffect } from "react";
 
+/**
+ * TextItem Component
+ *
+ * Renders an editable, draggable, resizable, and rotatable text element
+ * inside an SVG. Supports plain text, multi-line text, and curved text paths.
+ *
+ * Props:
+ * - svgRef: reference to parent SVG element for coordinate calculations
+ * - id: unique identifier for the text element
+ * - x, y: initial position of the text
+ * - initialText: starting text content
+ * - font, fontSize, color, isBold, isItalic, isUnderline, isStrikethrough: font styling properties
+ * - rotation: initial rotation (in degrees)
+ * - textAlign: text alignment (left, center, right, justify)
+ * - isCurved, curveType, curveIntensity: curve rendering options
+ * - isSelected, isEditing: UI state flags
+ * - onChange, onEditComplete, onPositionChange, onSelect,
+ *   onFontSizeChange, onRotationChange: event callbacks
+ */
+
 export default function TextItem({
   svgRef,
   id,
@@ -27,30 +47,34 @@ export default function TextItem({
   onFontSizeChange,
   onRotationChange,
 }) {
-  const [text, setText] = useState(initialText);
-  const [editing, setEditing] = useState(isEditing);
-  const [selected, setSelected] = useState(isSelected);
-  const [dragging, setDragging] = useState(false);
-  const [position, setPosition] = useState({ x: initialX, y: initialY });
-  const [mouseDownPos, setMouseDownPos] = useState(null);
-  const [currentFontSize, setCurrentFontSize] = useState(fontSize);
-  const [currentRotation, setCurrentRotation] = useState(rotation);
-  
-  // Control handle states
-  const [isRotating, setIsRotating] = useState(false);
-  const [isResizing, setIsResizing] = useState(false);
-  const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
-  const [startRotation, setStartRotation] = useState(0);
-  const [resizeHandle, setResizeHandle] = useState(null);
-  const [startBounds, setStartBounds] = useState({ width: 0, height: 0 });
-  
-  // Refs
-  const offsetRef = useRef({ x: 0, y: 0 });
-  const inputRef = useRef(null);
-  const textRef = useRef(null);
-  const [bbox, setBBox] = useState({ width: 0, height: 0 });
 
-  // Deselect text when clicking outside
+  // ----- Local states -----
+  const [text, setText] = useState(initialText); // current text content
+  const [editing, setEditing] = useState(isEditing); // is the text being edited
+  const [selected, setSelected] = useState(isSelected); // is this element selected
+  const [dragging, setDragging] = useState(false); // currently dragging element
+  const [position, setPosition] = useState({ x: initialX, y: initialY }); // current text position
+  const [mouseDownPos, setMouseDownPos] = useState(null); // start position for drag
+  const [currentFontSize, setCurrentFontSize] = useState(fontSize); // live font size
+  const [currentRotation, setCurrentRotation] = useState(rotation); // live rotation
+
+  // Control handle states
+  const [isRotating, setIsRotating] = useState(false); // currently rotating
+  const [isResizing, setIsResizing] = useState(false); // currently resizing
+  const [dragStart, setDragStart] = useState({ x: 0, y: 0 }); // starting point for resize/rotate
+  const [startRotation, setStartRotation] = useState(0); // rotation at start of interaction
+  const [resizeHandle, setResizeHandle] = useState(null); // which resize handle is used
+  const [startBounds, setStartBounds] = useState({ width: 0, height: 0 }); // bounds before resize
+
+  // Refs to upper object states
+  const offsetRef = useRef({ x: 0, y: 0 }); // cursor offset for dragging
+  const inputRef = useRef(null); // textarea input for editing
+  const textRef = useRef(null); // reference to SVG text element
+  const [bbox, setBBox] = useState({ width: 0, height: 0 }); // current bounding box
+
+
+  
+  //-----Deselects text if user clicks outside of it and not on UI controls-----
   useEffect(() => {
     const handleClickOutside = (e) => {
       // Check if click is on sidebar or any control elements
@@ -63,7 +87,8 @@ export default function TextItem({
                                    e.target.tagName === 'TEXTAREA' ||
                                    e.target.closest('button') ||
                                    e.target.closest('.text-style-sidebar');
-        
+
+        // Only deselect if not interacting with sidebar or form controls
         if (!clickedElement && !isInteractiveElement) {
           setSelected(false);
         }
@@ -75,8 +100,13 @@ export default function TextItem({
     };
   }, []);
 
-  // Get new bounding box on text change
+  /**
+   -----Updates bounding box when text or style changes-----
+   * Uses getBBox when possible, otherwise falls back to manual calculation.
+   */
   useEffect(() => {
+    const delayTimer = 10;
+
     if (textRef.current) {
       // Add a small delay to ensure rendering is complete
       setTimeout(() => {
@@ -84,14 +114,17 @@ export default function TextItem({
           const box = textRef.current.getBBox();
           setBBox(box);
         } catch (e) {
-          // Fallback calculation for multi-line text if getBBox fails
+          // Fallback: approximate bounding box manually
           const lines = text.split('\n');
           const nonEmptyLines = lines.filter(line => line.trim() !== '');
           
           if (nonEmptyLines.length === 0) {
-            setBBox({ width: currentFontSize * 5, height: currentFontSize });
+            const fallbackWidth = 5;
+            setBBox({ width: currentFontSize * fallbackWidth, height: currentFontSize });
             return;
           }
+
+          const lineSpacing = 1.2; //standard line space is 1.2
           
           // More accurate width calculation based on character counting
           const longestLine = lines.reduce((longest, current) => 
@@ -101,17 +134,17 @@ export default function TextItem({
           const avgCharWidth = currentFontSize * 0.7; // More realistic character width
           const calculatedWidth = Math.max(longestLine.length * avgCharWidth, currentFontSize * 2);
           
-          // Height calculation with proper line spacing (1.2 is standard line height)
-          const lineHeight = currentFontSize * 1.2;
-          const calculatedHeight = lines.length * lineHeight;
+          // Height calculation with proper line spacing
+          const lineHeight = currentFontSize * lineSpacing;
+          const calculatedHeight = lines.length * lineHeight; 
           
           setBBox({ width: calculatedWidth, height: calculatedHeight });
         }
-      }, 10);
+      }, delayTimer); // delay ensures DOM updates finish
     }
   }, [text, font, editing, currentFontSize]);
 
-  // Focus input when editing starts
+  // Focus text when editing starts
   useEffect(() => {
     if (editing && inputRef.current) {
       inputRef.current.focus();
@@ -121,84 +154,82 @@ export default function TextItem({
     }
   }, [editing]);
 
-  // Sync internal text if initialText changes externally
-  useEffect(() => {
-    setText(initialText);
-  }, [initialText]);
-
-  // Sync position if changed externally
-  useEffect(() => {
-    setPosition({ x: initialX, y: initialY });
-  }, [initialX, initialY]);
-
-  // Sync selected state
-  useEffect(() => {
-    setSelected(isSelected);
-  }, [isSelected]);
-
-  // Sync font size if changed externally
-  useEffect(() => {
-    setCurrentFontSize(fontSize);
-  }, [fontSize]);
-
-  // Sync rotation if changed externally
-  useEffect(() => {
-    setCurrentRotation(rotation);
-  }, [rotation]);
-
+  //----- External prop synchronizations -----
+  useEffect(() => setText(initialText), [initialText]);
+  useEffect(() => setPosition({ x: initialX, y: initialY }), [initialX, initialY]);
+  useEffect(() => setSelected(isSelected), [isSelected]);
+  useEffect(() => setCurrentFontSize(fontSize), [fontSize]);
+  useEffect(() => setCurrentRotation(rotation), [rotation]);
+  
+  const SVGCoord = (e) =>{
+      const pt = svgRef.current.createSVGPoint();
+      pt.x = e.clientX;
+      pt.y = e.clientY;
+      return(pt.matrixTransform(svgRef.current.getScreenCTM().inverse()))
+  }
+    /**
+   -----Updates text content and notifies parent-----
+   * recalculates bounding box immediately after change.
+   */
   const handleChange = (e) => {
     setText(e.target.value);
     if (onChange) onChange(e.target.value);
     
-    // Immediately update the bbox when the text changes
+    const delayTimer = 0;
+    // Force bbox update after text changes
     setTimeout(() => {
-      if (textRef.current) {
-        try {
-          const box = textRef.current.getBBox();
-          setBBox(box);
-        } catch (error) {
-          // Fallback calculation - improved version
-          const lines = e.target.value.split('\n');
-          const nonEmptyLines = lines.filter(line => line.trim() !== '');
-          
-          if (nonEmptyLines.length === 0) {
-            setBBox({ width: currentFontSize * 5, height: currentFontSize });
-            return;
-          }
-          
-          const longestLine = lines.reduce((longest, current) => 
-            current.length > longest.length ? current : longest, '');
-          
-          // Improved calculations
-          const avgCharWidth = currentFontSize * 0.7;
-          const calculatedWidth = Math.max(longestLine.length * avgCharWidth, currentFontSize * 2);
-          const lineHeight = currentFontSize * 1.2;
-          const calculatedHeight = lines.length * lineHeight;
-          
-          setBBox({ width: calculatedWidth, height: calculatedHeight });
-        }
-      }
-    }, 10);
-  };
+      if (!textRef.current) return;
 
-  // Font size change handler
+      try {
+        const box = textRef.current.getBBox();
+        setBBox(box);
+      } catch (error) {
+        // Same fallback as above
+        const lines = e.target.value.split('\n');
+        const nonEmptyLines = lines.filter(line => line.trim() !== '');
+        if (nonEmptyLines.length === 0) {
+          setBBox({ width: currentFontSize * 5, height: currentFontSize });
+          return;
+        }
+        const longestLine = lines.reduce(
+          (longest, current) => current.length > longest.length ? current : longest, ''
+        );
+
+        const lineSpacing = 1.2; //Default line spacing 1.2
+        const widthMultiplier = 0.7; //Default width multiplier 0.7
+        const avgCharWidth = currentFontSize * widthMultiplier;
+        const lineHeight = currentFontSize * lineSpacing;
+
+        // Calculate size of bounding box.
+        const calculatedWidth = Math.max(longestLine.length * avgCharWidth, currentFontSize * 2);
+        const calculatedHeight = lines.length * lineHeight;
+        setBBox({ width: calculatedWidth, height: calculatedHeight });
+      }
+    }, delayTimer); // delay ensures DOM updates finish
+  }
+
+  
+
+  // Clamps font size changes within allowed range.
   const handleFontSizeChange = (newSize) => {
-    const size = Math.max(8, Math.min(72, newSize)); // 8~72px
+    const lowerSize = 8; // Default lower 8
+    const upperSize = 72; // Default upper 72
+    const size = Math.max(lowerSize, Math.min(upperSize, newSize));
     setCurrentFontSize(size);
     if (onFontSizeChange) onFontSizeChange(size);
   };
 
-  // Rotation handle mouse down 
+  /*
+   ----Handles mouse down on rotation handle-----
+   * Stores initial position and rotation for later calculations.
+   */
   const handleRotateMouseDown = (e) => {
     e.stopPropagation();
     setIsRotating(true);
 
     // Calculate mouse position in SVG coordinates
     if (svgRef.current) {
-      const pt = svgRef.current.createSVGPoint();
-      pt.x = e.clientX;
-      pt.y = e.clientY;
-      const svgPoint = pt.matrixTransform(svgRef.current.getScreenCTM().inverse());
+      const svgPoint = SVGCoord(e);
       setDragStart({ x: svgPoint.x, y: svgPoint.y });
     } else {
       setDragStart({ x: e.clientX, y: e.clientY });
@@ -207,7 +238,10 @@ export default function TextItem({
     setStartRotation(currentRotation);
   };
 
-  // Resize handle mouse down
+  /*
+   -----Handles mouse down on resize handles-----
+   * Saves clicked handle and the bounding box at the start.
+   */
   const handleResizeMouseDown = (e, handle) => {
     e.stopPropagation();
     setIsResizing(true);
@@ -215,10 +249,7 @@ export default function TextItem({
 
     // Calculate mouse position in SVG coordinates
     if (svgRef.current) {
-      const pt = svgRef.current.createSVGPoint();
-      pt.x = e.clientX;
-      pt.y = e.clientY;
-      const svgPoint = pt.matrixTransform(svgRef.current.getScreenCTM().inverse());
+      const svgPoint = SVGCoord(e);
       setDragStart({ x: svgPoint.x, y: svgPoint.y });
     } else {
       setDragStart({ x: e.clientX, y: e.clientY });
@@ -228,20 +259,19 @@ export default function TextItem({
     setStartBounds({ width: bbox.width, height: bbox.height, fontSize: currentFontSize });
   };
 
+    /*
+   -----Handles mouse down on the text itself for dragging-----
+   * Records cursor offset relative to text position.
+   */
   const handleMouseDown = (e) => {
     if (editing) return; // disable drag while editing
-    if (!svgRef.current) return;
+    if (!svgRef.current) return; // Snsures text is selected
 
     // Record only the mouse down position and do not start dragging immediately
     setMouseDownPos({ x: e.clientX, y: e.clientY });
-    
-    // Get the mouse position in SVG coords for offset calculation
-    const pt = svgRef.current.createSVGPoint();
-    pt.x = e.clientX;
-    pt.y = e.clientY;
-    const cursorPoint = pt.matrixTransform(svgRef.current.getScreenCTM().inverse());
 
     // Calculate the offset between the cursor and the TextItem's center
+    const cursorPoint = SVGCoord(e);
     offsetRef.current = {
       x: cursorPoint.x - position.x,
       y: cursorPoint.y - position.y,
@@ -252,6 +282,9 @@ export default function TextItem({
     e.preventDefault();
   };
 
+  /*
+   -----Handles dragging, resizing, and rotating during mouse movement-----
+   */
   const handleMouseMove = (e) => {
     // Rotation handling - calculate angle based on center point
     if (isRotating) {
@@ -261,10 +294,7 @@ export default function TextItem({
       // Convert current mouse position to SVG coordinates
       let currentX, currentY;
       if (svgRef.current) {
-        const pt = svgRef.current.createSVGPoint();
-        pt.x = e.clientX;
-        pt.y = e.clientY;
-        const svgPoint = pt.matrixTransform(svgRef.current.getScreenCTM().inverse());
+        const svgPoint = SVGCoord(e);
         currentX = svgPoint.x;
         currentY = svgPoint.y;
       } else {
@@ -290,10 +320,7 @@ export default function TextItem({
       // Convert current mouse position to SVG coordinates
       let currentX, currentY;
       if (svgRef.current) {
-        const pt = svgRef.current.createSVGPoint();
-        pt.x = e.clientX;
-        pt.y = e.clientY;
-        const svgPoint = pt.matrixTransform(svgRef.current.getScreenCTM().inverse());
+        const svgPoint = SVGCoord(e);
         currentX = svgPoint.x;
         currentY = svgPoint.y;
       } else {
@@ -306,25 +333,28 @@ export default function TextItem({
 
       // Calculate the font size based on the resize handle
       let scaleFactor = 1;
+      const scaleMultiplier = 0.01;
       if (resizeHandle === 'se' || resizeHandle === 'nw') {
         // Diagonal handle: calculate scale based on diagonal distance
-        scaleFactor = 1 + (dx + dy) * 0.01;
+        scaleFactor = 1 + (dx + dy) * scaleMultiplier;
       } else if (resizeHandle === 'ne' || resizeHandle === 'sw') {
         // Opposite diagonal handle
-        scaleFactor = 1 + (dx - dy) * 0.01;
+        scaleFactor = 1 + (dx - dy) * scaleMultiplier;
       }
 
-      // Calculate new font size based on starting font size (clamped between 8px and 72px)
+      // Calculate new font size based on starting font size (clamped between lowerSize and upperSize)
+      const lowerSize = 8; // Default lower 8
+      const upperSize = 72; // Default upper 72
       const startFontSize = startBounds.fontSize || currentFontSize;
-      const newFontSize = Math.max(8, Math.min(72, startFontSize * scaleFactor));
+      const newFontSize = Math.max(lowerSize, Math.min(upperSize, startFontSize * scaleFactor));
       
       // Update only if the value has changed (rounded to 0.5px increments)
       const roundedSize = Math.round(newFontSize * 2) / 2; // Round to the nearest 0.5 unit
       if (Math.abs(roundedSize - currentFontSize) > 0.1) {
-        console.log('TextItem: Font size changing from', currentFontSize, 'to', roundedSize);
+        //console.log('TextItem: Font size changing from', currentFontSize, 'to', roundedSize); // Debug
         setCurrentFontSize(roundedSize);
         if (onFontSizeChange) {
-          console.log('TextItem: Calling onFontSizeChange with', roundedSize);
+          //console.log('TextItem: Calling onFontSizeChange with', roundedSize); // Debug
           onFontSizeChange(roundedSize);
         }
       }
@@ -334,48 +364,53 @@ export default function TextItem({
     // Existing drag handling
     if (!mouseDownPos) return;
     
-    // Start dragging only after moving a certain distance
+    // Start dragging only after moving a certain distance.
     const dx = e.clientX - mouseDownPos.x;
     const dy = e.clientY - mouseDownPos.y;
-    if (!dragging && (Math.abs(dx) > 3 || Math.abs(dy) > 3)) {
+    
+    // Gives a slight deadzone to prevent accidental dragging.
+    if (!dragging && Math.abs(dx) > 5 || Math.abs(dy) > 5) {
       setDragging(true);
     }
-    
+
     if (!dragging || !svgRef.current) return;
 
-    // Calculate new position of text
-    const pt = svgRef.current.createSVGPoint();
-    pt.x = e.clientX;
-    pt.y = e.clientY;
-    const cursorPoint = pt.matrixTransform(svgRef.current.getScreenCTM().inverse());
-    const newX = cursorPoint.x - offsetRef.current.x;
-    const newY = cursorPoint.y - offsetRef.current.y;
+    // Calculate new position of text.
+    const cursorPoint = SVGCoord(e);
+
+    // Gets boundary limits
+    const parentRect = svgRef.current.getBoundingClientRect();
+
+    // Sets the new position.
+    let newX = cursorPoint.x - offsetRef.current.x;
+    let newY = cursorPoint.y - offsetRef.current.y;
+
+    // Clamps the position values to prevent it being moved out of the boundary.
+    newX = Math.max(0, Math.min(newX, parentRect.width));
+    newY = Math.max(0, Math.min(newY, parentRect.height));
+
+    //Saves the position to the current state.
     setPosition({ x: newX, y: newY });
     if (onPositionChange) onPositionChange({ x: newX, y: newY });
   };
 
   const handleMouseUp = () => {
-    setDragging(false);
-    setMouseDownPos(null);
-    setIsRotating(false);
-    setIsResizing(false);
-    setResizeHandle(null);
+
+  setDragging(false);
+  setMouseDownPos(null);
+  setIsRotating(false);
+  setIsResizing(false);
+  setResizeHandle(null);
+
   };
 
-  // Editing handlers
-  const handleDoubleClick = () => {
-    setEditing(true);
-  };
-
+  //-----Editing handlers-----
+  const handleDoubleClick = () => setEditing(true);
   const finishEditing = () => {
     setEditing(false);
     if (onEditComplete) onEditComplete();
   };
-
-  const handleBlur = () => {
-    finishEditing();
-  };
-
+  const handleBlur = () => finishEditing();
   const handleKeyDown = (e) => {
     if (e.key === "Enter" && !e.shiftKey) {
       // Finish editing with Ctrl+Enter or plain Enter
@@ -385,7 +420,10 @@ export default function TextItem({
     // Treat Shift+Enter as a line break (default behavior)
   };
 
-  // Global listeners for smooth dragging
+  /**
+   -----Global event listeners for drag/resize/rotate-----
+   * Added when interaction starts, removed when finished.
+   */
   useEffect(() => {
     if (mouseDownPos || isRotating || isResizing) {
       window.addEventListener("mousemove", handleMouseMove);
@@ -441,7 +479,9 @@ export default function TextItem({
     }
   };
 
-  // Create curved text path using SVG standards
+  /*
+   -----Generates SVG path data for curved text rendering-----
+   */
   const createCurvedTextPath = (textContent, curveType, intensity) => {
     if (!textContent || !isCurved || intensity === 0) return null;
     
@@ -514,6 +554,10 @@ export default function TextItem({
     return { pathData, textContent: singleLineText };
   };
 
+  /*
+  -----Render----
+  *Switches between edit mode and display.
+  */
   return (
     <>
       {!editing && (

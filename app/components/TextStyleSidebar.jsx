@@ -10,7 +10,7 @@ import {
   AlignRight,
 } from 'lucide-react';
 
-// Google Fonts import
+// Import Google Fonts for selectable font options
 import '@fontsource/roboto';
 import '@fontsource/open-sans';
 import '@fontsource/inter';
@@ -46,23 +46,24 @@ import '@fontsource/libre-baskerville';
 import '@fontsource/eb-garamond';
 
 export default function TextStyleSidebar({ selectedText, onChangeTextStyle, onGoBack }) {
+  // Text styling states
   const [isCurvedTextEnabled, setIsCurvedTextEnabled] = useState(false);
   const [fontSize, setFontSize] = useState(12);
   const [rotateAngle, setRotateAngle] = useState(0);
   const [curveIntensity, setCurveIntensity] = useState(0);
   const [selectedCurveType, setSelectedCurveType] = useState('Arch Up');
   
-  // Font style states
+  // Font style toggle states
   const [isBold, setIsBold] = useState(false);
   const [isItalic, setIsItalic] = useState(false);
   const [isStrikethrough, setIsStrikethrough] = useState(false);
   const [isUnderline, setIsUnderline] = useState(false);
   
-  // Update style states when selectedText changes
+  // Sync local states when a new text object is selected
   useEffect(() => {
     if (selectedText) {
-      console.log('TextStyleSidebar: selectedText changed:', selectedText);
-      console.log('TextStyleSidebar: fontSize:', selectedText.fontSize);
+      //console.log('TextStyleSidebar: selectedText changed:', selectedText); // DEBUG
+      //console.log('TextStyleSidebar: fontSize:', selectedText.fontSize); // DEBUG
       setIsBold(selectedText.isBold || false);
       setIsItalic(selectedText.isItalic || false);
       setIsStrikethrough(selectedText.isStrikethrough || false);
@@ -71,16 +72,26 @@ export default function TextStyleSidebar({ selectedText, onChangeTextStyle, onGo
       setFontSize(selectedText.fontSize || 18);
       setSelectedAlignment(selectedText.textAlign || 'left');
       setRotateAngle(selectedText.rotation || 0); // Synchronize rotation value
-      // Synchronize curved text state
+
+      // Curved text state
       setIsCurvedTextEnabled(selectedText.isCurved || false);
       setCurveIntensity(selectedText.curveIntensity || 0);
       setSelectedCurveType(selectedText.curveType || 'Arch Up');
+
+      // Color handling (default to black)
       const newColor = selectedText.color || '#000000'; // Change default to black
       setSelectedColor(newColor);
       setInputValue(newColor.replace('#', '')); // Synchronize input field
       updateIndicatorPositions(newColor);
     }
-  }, [selectedText, selectedText?.fontSize, selectedText?.rotation, selectedText?.isCurved, selectedText?.curveIntensity, selectedText?.curveType]);
+  }, [
+    selectedText, 
+    selectedText?.fontSize, 
+    selectedText?.rotation, 
+    selectedText?.isCurved, 
+    selectedText?.curveIntensity, 
+    selectedText?.curveType
+  ]);
   
   // Alignment states
   const [selectedAlignment, setSelectedAlignment] = useState('left');
@@ -224,6 +235,7 @@ export default function TextStyleSidebar({ selectedText, onChangeTextStyle, onGo
     }
   };
   
+  // List of fonts
   const fontOptions = [
     { name: 'Comic Neue', value: 'Comic Neue' },
     { name: 'Roboto', value: 'Roboto' },
@@ -291,12 +303,12 @@ export default function TextStyleSidebar({ selectedText, onChangeTextStyle, onGo
         </div>
       </div>
 
-      {/* Content */}
+      {/* Main Content */}
       <div className="flex-1 px-6 pb-6 overflow-y-auto space-y-12">
         
         {/* Font and Style Section */}
         <div className="space-y-6">
-          {/* Font */}
+          {/* Font Selector and Size Input*/}
           <div>
             <label className="block text-xl font-bold text-gray-900 mb-3">Font</label>
             <div className="flex gap-6">
@@ -305,16 +317,16 @@ export default function TextStyleSidebar({ selectedText, onChangeTextStyle, onGo
                   <button
                     onClick={() => setIsDropdownOpen(!isDropdownOpen)}
                     className="w-full px-4 py-2.5 border-2 border-black rounded-full focus:outline-none focus:border-gray-500 bg-white text-lg font-medium transition-all duration-200 hover:shadow-md text-left flex items-center justify-between"
-                  >
+                  >{/* Selected font name */}
                     <span style={{ fontFamily: selectedFont }}>{selectedFont}</span>
                     <span 
                       className="text-sm transition-transform duration-200"
                       style={{ color: '#f87171' }}
-                    >
+                    >{/* Dropdown arrow indicator */}
                       {isDropdownOpen ? '▲' : '▼'}
                     </span>
                   </button>
-                  
+                  {/* Dropdown options */}
                   {isDropdownOpen && (
                     <div className="absolute top-full left-0 right-0 mt-2 bg-white border-2 border-black rounded-2xl shadow-lg z-10 overflow-hidden">
                       <div className="overflow-y-auto" style={{ maxHeight: '312px' }}>
@@ -357,6 +369,7 @@ export default function TextStyleSidebar({ selectedText, onChangeTextStyle, onGo
                   )}
                 </div>
               </div>
+              {/* Font size input with increment/decrement controls */}
               <div className="relative">
                 <input 
                   type="number" 
@@ -372,7 +385,9 @@ export default function TextStyleSidebar({ selectedText, onChangeTextStyle, onGo
                   className="w-20 pl-4 pr-4 py-2.5 border-2 border-black rounded-full focus:outline-none focus:border-gray-500 text-center text-lg [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                   style={{ textAlign: 'center', paddingLeft: '16px', paddingRight: '16px' }}
                 />
+                {/* Size increment/decrement buttons */}
                 <div className="absolute right-2 top-1/2 transform -translate-y-1/2 flex flex-col">
+                {/* Increase size */}
                   <button 
                     onClick={() => {
                       const newSize = fontSize + 1;
@@ -387,6 +402,7 @@ export default function TextStyleSidebar({ selectedText, onChangeTextStyle, onGo
                   >
                     ▲
                   </button>
+                  {/* Decrease size */}
                   <button 
                     onClick={() => {
                       const newSize = Math.max(1, fontSize - 1);
@@ -408,8 +424,9 @@ export default function TextStyleSidebar({ selectedText, onChangeTextStyle, onGo
 
           {/* Style and Alignment Buttons */}
           <div className="flex gap-6">
-          {/* Style Buttons */}
+          {/* Text style toggles: Bold, Italic, Strikethrough, Underline */}
           <div className="flex-1 flex border-2 border-black rounded-full p-2">
+            {/* Bold toggle */}
             <button 
               className={`flex-1 relative py-2.5 rounded-full transition-all duration-200 flex items-center justify-center ${
                 isBold 
@@ -428,6 +445,7 @@ export default function TextStyleSidebar({ selectedText, onChangeTextStyle, onGo
               <Bold className="w-7 h-4" />
             </button>
             <div className="w-px bg-gray-300 mx-1"></div>
+            {/* Italic toggle */}
             <button 
               className={`flex-1 relative py-2.5 rounded-full transition-all duration-200 flex items-center justify-center ${
                 isItalic 
@@ -446,6 +464,7 @@ export default function TextStyleSidebar({ selectedText, onChangeTextStyle, onGo
               <Italic className="w-7 h-4" />
             </button>
             <div className="w-px bg-gray-300 mx-1"></div>
+            {/* Strikethrough toggle */}
             <button 
               className={`flex-1 relative py-2.5 rounded-full transition-all duration-200 flex items-center justify-center ${
                 isStrikethrough 
@@ -464,6 +483,7 @@ export default function TextStyleSidebar({ selectedText, onChangeTextStyle, onGo
               <Strikethrough className="w-7 h-4" />
             </button>
             <div className="w-px bg-gray-300 mx-1"></div>
+            {/* Underline toggle */}
             <button 
               className={`flex-1 relative py-2.5 rounded-full transition-all duration-200 flex items-center justify-center ${
                 isUnderline 
@@ -483,8 +503,9 @@ export default function TextStyleSidebar({ selectedText, onChangeTextStyle, onGo
             </button>
           </div>
 
-          {/* Alignment Buttons */}
+          {/* Text alignment: Left, Center, Right */}
           <div className="flex-1 flex border-2 border-black rounded-full p-2">
+            {/* Align left */}
             <button 
               className={`flex-1 relative py-2.5 rounded-full transition-all duration-200 flex items-center justify-center ${
                 selectedAlignment === 'left' 
@@ -502,6 +523,7 @@ export default function TextStyleSidebar({ selectedText, onChangeTextStyle, onGo
               <AlignLeft className="w-7 h-4" />
             </button>
             <div className="w-px bg-gray-300 mx-1"></div>
+            {/* Align center */}
             <button 
               className={`flex-1 relative py-2.5 rounded-full transition-all duration-200 flex items-center justify-center ${
                 selectedAlignment === 'center' 
@@ -519,6 +541,7 @@ export default function TextStyleSidebar({ selectedText, onChangeTextStyle, onGo
               <AlignCenter className="w-7 h-4" />
             </button>
             <div className="w-px bg-gray-300 mx-1"></div>
+            {/* Align right */}
             <button 
               className={`flex-1 relative py-2.5 rounded-full transition-all duration-200 flex items-center justify-center ${
                 selectedAlignment === 'right' 
@@ -542,6 +565,7 @@ export default function TextStyleSidebar({ selectedText, onChangeTextStyle, onGo
         {/* Text Color */}
         <div>
           <div className="flex items-center justify-between mb-3">
+            {/* Section label */}
             <h3 className="text-xl font-bold text-gray-900">TextColor</h3>
             
             {/* Recent Colors */}
@@ -592,6 +616,7 @@ export default function TextStyleSidebar({ selectedText, onChangeTextStyle, onGo
                    
                    handleColorChange(hexColor);
                  }}>
+                  
               {/* Selection indicator */}
               <div className="absolute w-4 h-4 border-2 border-white rounded-full shadow-lg pointer-events-none"
                    style={{

@@ -2,29 +2,16 @@ import React, { forwardRef, useState, useImperativeHandle, useEffect } from "rea
 import TextItem from "./TextItem";
 import { ImageItem } from "./Image";
 
+// The DesignArea component represents the editable canvas where text and images can be placed.
+// It uses forwardRef so the parent(canvas.jsx) can directly call functions.
 const DesignArea = forwardRef(({ coords, onTextsChange, onImagesChange, onSelectionChange }, ref) => {
   const { x, y, width, height } = coords;
 
-  const [texts, setTexts] = useState([
-    { 
-      id: 1, 
-      x: 150, 
-      y: 150, 
-      text: "hello world", 
-      isEditing: false, 
-      visible: true, 
-      rotation: 0, 
-      textAlign: 'left', 
-      color: '#000000',
-      isCurved: false,
-      curveType: 'Arch Up',
-      curveIntensity: 0
-    },
-  ]);
-
-  const [images, setImages] = useState([]);
-  const [selectedImageId, setSelectedImageId] = useState(null);
-  const [selectedTextId, setSelectedTextId] = useState(null);
+  //-----States----
+  const [texts, setTexts] = useState([]); // Text Objects
+  const [images, setImages] = useState([]); // Image Objects
+  const [selectedImageId, setSelectedImageId] = useState(null); // Selected Image object
+  const [selectedTextId, setSelectedTextId] = useState(null); //Selected Text object
 
   // Notify parent when texts change
   useEffect(() => {
@@ -40,6 +27,7 @@ const DesignArea = forwardRef(({ coords, onTextsChange, onImagesChange, onSelect
     }
   }, [images, onImagesChange]);
 
+// Update the content of a text item
   const updateText = (id, newText) => {
     setTexts((items) =>
       items.map((item) =>
@@ -48,16 +36,24 @@ const DesignArea = forwardRef(({ coords, onTextsChange, onImagesChange, onSelect
     );
   };
 
-  const updatePosition = (id, pos) => {
-    setTexts((items) =>
-      items.map((item) =>
-        item.id === id ? { ...item, x: pos.x, y: pos.y } : item
-      )
-    );
-  };
+// Update position of a text item while clamping to canvas boundaries
+const updatePosition = (id, pos) => {
+  setTexts((items) =>
+    items.map((item) => {
+      if (item.id !== id) return item;
 
+      // Saves this text items position and ensures the position is within the boundary.
+      const clampedX = Math.max(0, Math.min(pos.x, coords.width - (item.width || 0)));
+      const clampedY = Math.max(0, Math.min(pos.y, coords.height - (item.height || 0)));
+
+      return { ...item, x: clampedX, y: clampedY };
+    })
+  );
+};
+
+  // Update multiple style properties (e.g., font, size, color) of a text item
   const updateTextStyle = (id, style) => {
-    console.log('DesignArea updateTextStyle called:', id, style);
+    //console.log('DesignArea updateTextStyle called:', id, style); //DEBUG
     setTexts((items) =>
       items.map((item) =>
         item.id === id ? { ...item, ...style } : item
@@ -65,6 +61,7 @@ const DesignArea = forwardRef(({ coords, onTextsChange, onImagesChange, onSelect
     );
   };
 
+  // Update rotation of a text item
   const updateTextRotation = (id, rotation) => {
     setTexts((items) =>
       items.map((item) =>
@@ -73,6 +70,7 @@ const DesignArea = forwardRef(({ coords, onTextsChange, onImagesChange, onSelect
     );
   };
 
+  // Finish editing mode for a text item
   const finishEditing = (id) => {
     setTexts((items) =>
       items.map((item) =>
@@ -81,13 +79,13 @@ const DesignArea = forwardRef(({ coords, onTextsChange, onImagesChange, onSelect
     );
   };
 
-  const handleTextClick = () => {
   // Deselect image when text is clicked
+  const handleTextClick = () => {
     setSelectedImageId(null);
   };
 
+  // Select a specific text item
   const handleSpecificTextClick = (textId) => {
-  // Select specific text
     setSelectedTextId(textId);
     setSelectedImageId(null);
     
@@ -97,13 +95,15 @@ const DesignArea = forwardRef(({ coords, onTextsChange, onImagesChange, onSelect
     }
   };
 
+  
+  // Add a new text item in the center
   const addText = () => {
     setTexts((prev) => [
       ...prev,
       {
         id: Date.now(),  // unique id
-        x: 200,  // default position
-        y: 200,
+        x: coords.width/2, 
+        y: coords.height/2, 
         text: "This is a new text item",
         isEditing: true, // starts in edit mode
         visible: true, // visible by default
@@ -117,6 +117,8 @@ const DesignArea = forwardRef(({ coords, onTextsChange, onImagesChange, onSelect
     ]);
   };
 
+  
+  // Toggle text visibility
   const toggleTextVisibility = (id) => {
     setTexts((items) =>
       items.map((item) =>
@@ -125,23 +127,38 @@ const DesignArea = forwardRef(({ coords, onTextsChange, onImagesChange, onSelect
     );
   };
 
+  // Delete a text item
   const deleteText = (id) => {
     setTexts((items) => items.filter((item) => item.id !== id));
   };
 
-  // Image management functions
+  // Add a new image
   const addImage = (imageData) => {
     setImages((prev) => [...prev, imageData]);
   };
 
+    // Update image position while clamping to canvas boundaries
   const updateImagePosition = (id, newX, newY) => {
+
+      function clamp(value, min, max) {
+        return Math.min(Math.max(value, min), max);
+      }
+
+
     setImages((items) =>
-      items.map((item) =>
-        item.id === id ? { ...item, x: newX, y: newY } : item
-      )
+    items.map((item) => {
+      if (item.id !== id) return item;
+
+      // Saves this text items position and ensures the position is within the boundary.
+        const clampedX = clamp(newX, -item.width / 2, coords.width - item.width / 2);
+        const clampedY = clamp(newY, -item.height / 2, coords.height - item.height / 2);
+
+      return { ...item, x: clampedX, y: clampedY };
+    })
     );
   };
 
+  // Update image size
   const updateImageSize = (id, newWidth, newHeight, newX, newY) => {
     setImages((items) =>
       items.map((item) =>
@@ -156,6 +173,7 @@ const DesignArea = forwardRef(({ coords, onTextsChange, onImagesChange, onSelect
     );
   };
 
+  // Update image rotation
   const updateImageRotation = (id, newRotation) => {
     setImages((items) =>
       items.map((item) =>
@@ -164,6 +182,7 @@ const DesignArea = forwardRef(({ coords, onTextsChange, onImagesChange, onSelect
     );
   };
 
+  // Handle clicking on an image
   const handleImageClick = (id) => {
     setSelectedImageId(id);
     setSelectedTextId(null);
@@ -174,6 +193,7 @@ const DesignArea = forwardRef(({ coords, onTextsChange, onImagesChange, onSelect
     }
   };
 
+  // Handle clicking on empty canvas (deselect everything)
   const handleCanvasClick = () => {
     setSelectedImageId(null);
     setSelectedTextId(null);
@@ -184,6 +204,7 @@ const DesignArea = forwardRef(({ coords, onTextsChange, onImagesChange, onSelect
     }
   };
 
+  // Toggle image visibility
   const toggleImageVisibility = (id) => {
     setImages((items) =>
       items.map((item) =>
@@ -192,12 +213,13 @@ const DesignArea = forwardRef(({ coords, onTextsChange, onImagesChange, onSelect
     );
   };
 
+  // Delete an image
   const deleteImage = (id) => {
     setImages((items) => items.filter((item) => item.id !== id));
   };
 
 
-  // Allow parent (Canvas) to call addText or getSVG
+  // Allow parent component(Canvas.jsx) to access these functions through ref
   useImperativeHandle(ref, () => ({
     addText,
     getSVG: () => svgRef.current,
@@ -230,9 +252,10 @@ const DesignArea = forwardRef(({ coords, onTextsChange, onImagesChange, onSelect
     }
   }));
 
+  // Reference to the SVG element
   const svgRef = React.useRef();
 
-
+  //----Render-----
   return (
     <svg
       ref={svgRef}
@@ -243,11 +266,11 @@ const DesignArea = forwardRef(({ coords, onTextsChange, onImagesChange, onSelect
         top: y,
         width: width,
         height: height,
-        backgroundColor: "white",
       }}
       onClick={handleCanvasClick}
     >
-            {texts.map(({ id, x, y, text, isEditing, visible, fontSize = 18, font = "Comic Neue", isBold = false, isItalic = false, isUnderline = false, isStrikethrough = false, rotation = 0, textAlign = 'left', color = '#000000', isCurved = false, curveType = 'Arch Up', curveIntensity = 0 }) => (
+       {/* Render all visible text items */}
+      {texts.map(({ id, x, y, text, isEditing, visible, fontSize = 18, font = "Comic Neue", isBold = false, isItalic = false, isUnderline = false, isStrikethrough = false, rotation = 0, textAlign = 'left', color = '#000000', isCurved = false, curveType = 'Arch Up', curveIntensity = 0 }) => (
         visible && (
           <g 
             key={id} 
@@ -292,6 +315,7 @@ const DesignArea = forwardRef(({ coords, onTextsChange, onImagesChange, onSelect
           </g>
         )
       ))}
+      {/* Render all visible images */}
       {images.map(({ id, x, y, src, width, height, rotation = 0, visible }) => (
         visible && (
           <g 
@@ -302,6 +326,7 @@ const DesignArea = forwardRef(({ coords, onTextsChange, onImagesChange, onSelect
             }}
           >
             <ImageItem
+              svgRef={svgRef}
               id={id}
               x={x}
               y={y}

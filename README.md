@@ -12,22 +12,23 @@ Run local dev server - `shopify app dev`
 ## Create new development app in admin dashboard with following access scopes:  
 unauthenticated_read_product_listings, unauthenticated_write_checkouts, unauthenticated_read_checkouts  
 
-## Generate Storefront API access token and insert into following code in the .env file  
+## Generate Storefront API access token and insert into following code in the .env file, 
+## if .env file doesnt exist, create one in root directory  
 VITE_SHOPIFY_APP_URL=<Store URL>  
 VITE_SHOPIFY_PUBLIC_ACCESS_TOKEN=<Storefront API access token>  
-
-## Route is 
-https://admin.shopify.com/store/<your store url/apps/your app name>app/storefront  
 
 ## Checkout redirect requires a password:  
 In shopify admin dashboard:  
 Sales channels-> Online Store -> Preferences  
 use this password when prompted when checking out   
 
-## shopify.app.toml
+## shopify.app.toml( Order important)
 
-[access.storefront]  
-embedded_app_direct_api_access = true  
+[access.admin]
+embedded_app_direct_api_access = true
+
+[access.storefront]
+embedded_app_direct_api_access = true
 
 [access_scopes]  
 # Learn more at https://shopify.dev/docs/apps/tools/cli/configuration#access_scopes  

@@ -1,3 +1,4 @@
+//Display Flair Logo
 export default function FlairBanner(){
 
     return(

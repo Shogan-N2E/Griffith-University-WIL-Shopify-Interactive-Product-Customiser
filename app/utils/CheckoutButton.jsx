@@ -2,7 +2,11 @@
 import StorefrontFetch from "./ShopifyFetch_Storefront";
 import { useEffect, useState } from "react";
 
-//Creates a new cart in the shopify cart API
+
+/*
+-----Creates a new cart in Shopify using the Storefront API-----
+ * Returns cart ID + checkout URL.
+ */
 async function createCart() {
   const query = `
     mutation {
@@ -43,7 +47,9 @@ async function createCart() {
   return data.data.cartCreate.cart;
 }
 
-//Get cart quantity in the shopify cart API
+/*
+ * Retrieves the total cart quantity by ID from Shopify.
+ */
 async function fetchCartQuantity(cartId) {
   const query = `
     query getCart($cartId: ID!) {
@@ -78,15 +84,15 @@ async function fetchCartQuantity(cartId) {
 }
 
 
-//Main display function
+
 export default function CheckoutButton() {
-  //Hooks for handling cart data
+  // Track Shopify cart state
   const [cartId, setCartId] = useState(null);
   const [checkOutUrl, setCheckoutUrl] = useState(null);
   const [cartCount, setCartCount] = useState(0);
 
   
-  // Run once on mount
+  // On mount: load existing cart from localStorage or create new one
   useEffect(() => {
     const existing = localStorage.getItem("shopify_cart_id");
     const hasCheckoutURL = localStorage.getItem("shopify_checkout_url");
@@ -104,6 +110,7 @@ export default function CheckoutButton() {
     //console.log("cartcount", {cartCount})
   }, []);
 
+// Watch for custom "cartUpdated" events and refresh quantity
 useEffect(() => {
   async function handleCartUpdate() {
     if (cartId) {
@@ -115,13 +122,14 @@ useEffect(() => {
   return () => window.removeEventListener("cartUpdated", handleCartUpdate);
 }, [cartId]);
 
-  // Creates cart and saves cart id + url to local storage
+  // Creates a new cart and saves ID + checkout URL to localStorage
 async function InitCart() {
   if (!cartId) {
     const cart = await createCart();
     const id = cart.id;
     const url = cart.checkoutUrl;
 
+    // Persist in localStorage
     localStorage.setItem("shopify_cart_id", id);
     localStorage.setItem("shopify_checkout_url", url);
 
@@ -130,25 +138,24 @@ async function InitCart() {
     updateCartQuantity(id);
   }
 }
-
+  // Updates cart count by fetching latest totalQuantity
   async function updateCartQuantity(id) {
     const quantity = await fetchCartQuantity(id);
     setCartCount(quantity);
   }
 
-  // Redirects to Shopify checkout
+  // Redirects user to Shopify checkout page.
   function handleCheckout() {
     if (checkOutUrl) {
       window.top.location.href = checkOutUrl;
     }
   }
 
-  // Wipes cart information
+  // Clears local cart info and creates a fresh empty cart.
   async function clearLocal() {
     localStorage.removeItem("shopify_cart_id");
     localStorage.removeItem("shopify_checkout_url");
 
-    // create a fresh cart
     const cart = await createCart();
     const id = cart.id;
     const url = cart.checkoutUrl;

@@ -8,6 +8,7 @@ import {
 
 import globalStyles from "./styles/global.css?url";
 
+// Provide global CSS links to Remix
 export const links = () => [
   { rel: "stylesheet", href: globalStyles },
 ];

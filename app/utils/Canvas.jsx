@@ -1,16 +1,28 @@
 import { useRef, useEffect, useState } from "react";
-
 import DesignArea from "./DesignArea";
 
+/*
+-----Canvas component-----
+ * This component acts as the main design workspace where users can interact with
+ * the design area, manage fonts, and export the design as a PDF.
+ */
 export default function Canvas() {
+  // Default coordinates for the design area (acts as a placeholder)
   let tempCoords = { x: 100, y: 100, width: 200, height: 200 };
   let coords = tempCoords;
 
+  // State for responsive canvas dimensions
   const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
+  // State for the currently selected font
   const [currentFont, setCurrentFont] = useState("Arial");
 
+  // Ref for accessing methods inside the DesignArea component
   const designAreaRef = useRef();
 
+  /*
+   * Handles exporting the current design area to PDF.
+   * Sends the serialized SVG to the backend (`/api/svg`) where the conversion is handled.
+   */
   const handleExportPDF = async () => {
     if (!designAreaRef.current?.getSVG) return;
     const svgElement = designAreaRef.current.getSVG();
@@ -19,7 +31,7 @@ export default function Canvas() {
       return;
     }
 
-    // Serialise SVG to string
+    // Convert SVG DOM element into a serialized string
     const svgString = new XMLSerializer().serializeToString(svgElement);
 
     try {
@@ -43,7 +55,8 @@ export default function Canvas() {
     }
   };
 
-  // Update canvas size on mount and resize
+
+  // Updates the canvas size when the component mounts or when the window is resized.
   useEffect(() => {
     const updateSize = () => {
       setCanvasSize({
@@ -52,12 +65,12 @@ export default function Canvas() {
       });
     };
 
-    updateSize();
+    updateSize(); //inital size
     window.addEventListener("resize", updateSize);
     return () => window.removeEventListener("resize", updateSize);
   }, []);
 
-  // Center design area inside canvas
+  // Calculate coordinates to center the design area inside the canvas.
   const centeredCoords = {
     width: coords.width,
     height: coords.height,
@@ -65,16 +78,22 @@ export default function Canvas() {
     y: (canvasSize.height - coords.height) / 2,
   };
 
+  //Adds a new text element to the design area using the current font.
   const handleAddText = () => {
-    console.log("Adding text with font:", currentFont);
+    //console.log("Adding text with font:", currentFont);
     designAreaRef.current?.addText(currentFont);
   };
 
+  /*
+   * Handles changes in the font dropdown.
+   * Updates the current font and logs the change.
+   */
   const handleFontChange = (e) => {
     const font = e.target.value;
-    console.log("Font changed to:", font);
+    //console.log("Font changed to:", font);
     setCurrentFont(font);
-    //designAreaRef.current?.updateSelectedTextFont(font);
+    // Optional: Update selected text element in design area
+    // designAreaRef.current?.updateSelectedTextFont(font);
   }  
 
   return (
@@ -86,10 +105,13 @@ export default function Canvas() {
         height: "100vh",
       }}
     >
+      {/* Design area workspace */}
       <DesignArea
         ref={designAreaRef}
         coords={centeredCoords}
       />
+
+      {/* UI Controls */}
       <div style={{ position: "absolute", top: 10, left: 10 }}>
         <div style={{ fontFamily: "Arial" }}>Current Font: {currentFont}</div>
         <select value={currentFont} onChange={handleFontChange}>
