@@ -1,4 +1,4 @@
-export default async function handleExportPdf(designAreaRef) {
+export default async function handleExport(designAreaRef) {
   if (!designAreaRef.current?.getSVG) return;
   const svgElement = designAreaRef.current.getSVG();
   if (!svgElement) {
@@ -26,13 +26,13 @@ export default async function handleExportPdf(designAreaRef) {
     const data = await response.json();
     console.log(data);
     if (data.success) {
-      alert("PDF created. URL: " + data.url);
+      alert("Exported design file created. URL: " + data.url);
       // Save URL to cart line property
     } else {
-      alert("Failed to create PDF");
+      alert("Failed to create file");
     }
   } catch (err) {
-    console.errot("Error exporting PDF:", err);
+    console.error("Error exporting file:", err);
   }
 }
 

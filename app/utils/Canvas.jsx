@@ -1,10 +1,10 @@
 import React, { useRef, useEffect, useState } from "react";
 
 import DesignArea from "./DesignArea";
-import handleExportPdf from "./handleExportPdf";
+import handleExport from "./handleExport";
 
 export default function Canvas() {
-  let tempCoords = { x: 100, y: 100, width: 200, height: 200 };
+  let tempCoords = { x: 100, y: 100, width: 600, height: 600 };
   let coords = tempCoords;
 
   const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
@@ -79,7 +79,7 @@ export default function Canvas() {
           <option value="Impact">Impact</option>
         </select>
         <button onClick={handleAddText}>Add Text</button>
-        <button onClick={() => handleExportPdf(designAreaRef)}>Export PDF</button>
+        <button onClick={() => handleExport(designAreaRef)}>Export Design</button>
       </div>
     </div>
   );
