@@ -27,6 +27,30 @@ export const loader = async ({ request }) => {
   return null;
 };
 
+function getDesignAreaCreate(selectionBox) {
+  if (selectionBox.shape === "rectangle") {
+    return {
+      shape: "rectangle",
+      x: selectionBox.x,
+      y: selectionBox.y,
+      w: selectionBox.width,
+      h: selectionBox.height,
+    };
+  } else {
+    return {
+      shape: "ellipse",
+      cx: selectionBox.cx,
+      cy: selectionBox.cy,
+      rx: selectionBox.rx,
+      ry: selectionBox.ry,
+    };
+  }
+}
+
+function getDesignAreaUpdate(selectionBox) {
+  return getDesignAreaCreate(selectionBox);
+}
+
 export const action = async ({ request }) => {
   await authenticate.admin(request);
 
@@ -55,81 +79,15 @@ export const action = async ({ request }) => {
             designAreas: {
               upsert: {
                 where: { id: 1 }, // <-- same here, because only 1 design area we're hard coding in a UID for simplicity
-                update: product.selectionBox.shape === "rectangle"
-                  ? {
-                    shape: "rectangle",
-                    x: product.selectionBox.x,
-                    y: product.selectionBox.y,
-                    w: product.selectionBox.width,
-                    h: product.selectionBox.height,
-                    cx: null,
-                    cy: null,
-                    rx: null,
-                    ry: null,
-                  }
-                  : {
-                    shape: "ellipse",
-                    cx: product.selectionBox.cx,
-                    cy: product.selectionBox.cy,
-                    rx: product.selectionBox.rx,
-                    ry: product.selectionBox.ry,
-                    x: null,
-                    y: null,
-                    w: null,
-                    h: null,
-                  },
-                create: product.selectionBox.shape === "rectangle"
-                  ? {
-                    shape: "rectangle",
-                    x: product.selectionBox.x,
-                    y: product.selectionBox.y,
-                    w: product.selectionBox.width,
-                    h: product.selectionBox.height,
-                    cx: null,
-                    cy: null,
-                    rx: null,
-                    ry: null,
-                  }
-                  : {
-                    shape: "ellipse",
-                    cx: product.selectionBox.cx,
-                    cy: product.selectionBox.cy,
-                    rx: product.selectionBox.rx,
-                    ry: product.selectionBox.ry,
-                    x: null,
-                    y: null,
-                    w: null,
-                    h: null,
-                  },
+                update: getDesignAreaUpdate(product.selectionBox),
+                create: getDesignAreaCreate(product.selectionBox),
               },
             },
           },
           create: {
             imageUrl: product.imageUrl,
             designAreas: {
-              create: product.selectionBox.shape === "rectangle"
-                ? {
-                  shape: "rectangle",
-                  x: product.selectionBox.x,
-                  y: product.selectionBox.y,
-                  w: product.selectionBox.width,
-                  h: product.selectionBox.height,
-                  cx: null,
-                  cy: null,
-                  rx: null,
-                  ry: null,
-                }
-                : {
-                  shape: "ellipse",
-                  cx: product.selectionBox.cx,
-                  cy: product.selectionBox.cy,
-                  rx: product.selectionBox.rx,
-                  ry: product.selectionBox.ry,
-                  x: null,
-                  y: null,
-                  w: null,
-                  h: null,
-                },
+              create: getDesignAreaCreate(product.selectionBox),
             },
           },
         },
@@ -142,29 +100,7 @@ export const action = async ({ request }) => {
         create: {
           imageUrl: product.imageUrl,
           designAreas: {
-            create: product.selectionBox.shape === "rectangle"
-              ? {
-                shape: "rectangle",
-                x: product.selectionBox.x,
-                y: product.selectionBox.y,
-                w: product.selectionBox.width,
-                h: product.selectionBox.height,
-                cx: null,
-                cy: null,
-                rx: null,
-                ry: null,
-              }
-              : {
-                shape: "ellipse",
-                cx: product.selectionBox.cx,
-                cy: product.selectionBox.cy,
-                rx: product.selectionBox.rx,
-                ry: product.selectionBox.ry,
-                x: null,
-                y: null,
-                w: null,
-                h: null,
-              },
+            create: getDesignAreaCreate(product.selectionBox),
           },
         },
       },

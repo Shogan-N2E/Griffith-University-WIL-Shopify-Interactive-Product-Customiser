@@ -41,25 +41,24 @@ model CustomisableProduct {
 }
 
 model Angle {
-  id            Int                 @id @default(autoincrement())
-  product       CustomisableProduct @relation(fields: [variantId], references: [id])
-  variantId     Int
-  imageUrl      String
-  designAreas   DesignArea[]
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  id              Int                 @id @default(autoincrement())
+  product         CustomisableProduct @relation(fields: [customProductId], references: [id])
+  customProductId Int                 // FK to CustomisableProduct.id
+  imageUrl        String
+  designAreas     DesignArea[]
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 }
 
 model DesignArea {
   id            Int   @id @default(autoincrement())
-  shape         String // "rectangle" | "ellipse"
+  shape         String // "rectangle" | "ellipse" | "star"
 
   // Rectangle coords
   x             Float?
   y             Float?
   w             Float?
   h             Float?
-
   // Ellipse coords
   cx            Float?
   cy            Float?
