@@ -9,6 +9,15 @@ export default function ImagePopup({ src, alt, onSelectBox, initialBox }) {
   const handleOpen = () => setActive(true);
   const handleClose = () => setActive(false);
 
+  const handleSelectBox = (box) => {
+    console.log("Box selected:", box);
+
+    // box.shape will be "rectangle" or "ellipse"
+    if (onSelectBox) {
+      onSelectBox(box);
+    }
+  };
+
   return (
     <>
       <img
@@ -30,7 +39,7 @@ export default function ImagePopup({ src, alt, onSelectBox, initialBox }) {
         <Modal.Section>
           <SelectionToolAdmin
             imageSrc={src}
-            onSelectBox={onSelectBox}
+            onSelectBox={handleSelectBox}
             initialBox={initialBox}
           />
         </Modal.Section>

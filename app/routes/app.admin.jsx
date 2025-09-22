@@ -55,30 +55,81 @@ export const action = async ({ request }) => {
             designAreas: {
               upsert: {
                 where: { id: 1 }, // <-- same here, because only 1 design area we're hard coding in a UID for simplicity
-                update: {
-                  x: product.selectionBox.x,
-                  y: product.selectionBox.y,
-                  w: product.selectionBox.width,
-                  h: product.selectionBox.height,
-                },
-                create: {
-                  x: product.selectionBox.x,
-                  y: product.selectionBox.y,
-                  w: product.selectionBox.width,
-                  h: product.selectionBox.height,
-                },
+                update: product.selectionBox.shape === "rectangle"
+                  ? {
+                    shape: "rectangle",
+                    x: product.selectionBox.x,
+                    y: product.selectionBox.y,
+                    w: product.selectionBox.width,
+                    h: product.selectionBox.height,
+                    cx: null,
+                    cy: null,
+                    rx: null,
+                    ry: null,
+                  }
+                  : {
+                    shape: "ellipse",
+                    cx: product.selectionBox.cx,
+                    cy: product.selectionBox.cy,
+                    rx: product.selectionBox.rx,
+                    ry: product.selectionBox.ry,
+                    x: null,
+                    y: null,
+                    w: null,
+                    h: null,
+                  },
+                create: product.selectionBox.shape === "rectangle"
+                  ? {
+                    shape: "rectangle",
+                    x: product.selectionBox.x,
+                    y: product.selectionBox.y,
+                    w: product.selectionBox.width,
+                    h: product.selectionBox.height,
+                    cx: null,
+                    cy: null,
+                    rx: null,
+                    ry: null,
+                  }
+                  : {
+                    shape: "ellipse",
+                    cx: product.selectionBox.cx,
+                    cy: product.selectionBox.cy,
+                    rx: product.selectionBox.rx,
+                    ry: product.selectionBox.ry,
+                    x: null,
+                    y: null,
+                    w: null,
+                    h: null,
+                  },
               },
             },
           },
           create: {
             imageUrl: product.imageUrl,
             designAreas: {
-              create: {
-                x: product.selectionBox.x,
-                y: product.selectionBox.y,
-                w: product.selectionBox.width,
-                h: product.selectionBox.height,
-              },
+              create: product.selectionBox.shape === "rectangle"
+                ? {
+                  shape: "rectangle",
+                  x: product.selectionBox.x,
+                  y: product.selectionBox.y,
+                  w: product.selectionBox.width,
+                  h: product.selectionBox.height,
+                  cx: null,
+                  cy: null,
+                  rx: null,
+                  ry: null,
+                }
+                : {
+                  shape: "ellipse",
+                  cx: product.selectionBox.cx,
+                  cy: product.selectionBox.cy,
+                  rx: product.selectionBox.rx,
+                  ry: product.selectionBox.ry,
+                  x: null,
+                  y: null,
+                  w: null,
+                  h: null,
+                },
             },
           },
         },
@@ -91,12 +142,29 @@ export const action = async ({ request }) => {
         create: {
           imageUrl: product.imageUrl,
           designAreas: {
-            create: {
-              x: product.selectionBox.x,
-              y: product.selectionBox.y,
-              w: product.selectionBox.width,
-              h: product.selectionBox.height,
-            },
+            create: product.selectionBox.shape === "rectangle"
+              ? {
+                shape: "rectangle",
+                x: product.selectionBox.x,
+                y: product.selectionBox.y,
+                w: product.selectionBox.width,
+                h: product.selectionBox.height,
+                cx: null,
+                cy: null,
+                rx: null,
+                ry: null,
+              }
+              : {
+                shape: "ellipse",
+                cx: product.selectionBox.cx,
+                cy: product.selectionBox.cy,
+                rx: product.selectionBox.rx,
+                ry: product.selectionBox.ry,
+                x: null,
+                y: null,
+                w: null,
+                h: null,
+              },
           },
         },
       },
@@ -169,10 +237,23 @@ export default function Admin() {
               )}
               {customisableProduct?.selectionBox && (
                 <div>
-                  <p>x: {customisableProduct.selectionBox.x}</p>
-                  <p>y: {customisableProduct.selectionBox.y}</p>
-                  <p>w: {customisableProduct.selectionBox.width}</p>
-                  <p>h: {customisableProduct.selectionBox.height}</p>
+                  <p>Shape: {customisableProduct.selectionBox.shape}</p>
+
+                  {customisableProduct.selectionBox.shape === "rectangle" ? (
+                    <>
+                      <p>x: {customisableProduct.selectionBox.x}</p>
+                      <p>y: {customisableProduct.selectionBox.y}</p>
+                      <p>w: {customisableProduct.selectionBox.width}</p>
+                      <p>h: {customisableProduct.selectionBox.height}</p>
+                    </>
+                  ) : (
+                    <>
+                      <p>cx: {customisableProduct.selectionBox.cx}</p>
+                      <p>cy: {customisableProduct.selectionBox.cy}</p>
+                      <p>rx: {customisableProduct.selectionBox.rx}</p>
+                      <p>ry: {customisableProduct.selectionBox.ry}</p>
+                    </>
+                  )}
                 </div>
               )}
             </Card>

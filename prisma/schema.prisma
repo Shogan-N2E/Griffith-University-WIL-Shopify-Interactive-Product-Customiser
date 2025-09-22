@@ -52,10 +52,20 @@ model Angle {
 
 model DesignArea {
   id            Int   @id @default(autoincrement())
+  shape         String // "rectangle" | "ellipse"
+
+  // Rectangle coords
+  x             Float?
+  y             Float?
+  w             Float?
+  h             Float?
+
+  // Ellipse coords
+  cx            Float?
+  cy            Float?
+  rx            Float?
+  ry            Float?
+
   angle         Angle @relation(fields: [imageId], references: [id])
   imageId       Int
-  x             Float
-  y             Float
-  w             Float
-  h             Float
 }
