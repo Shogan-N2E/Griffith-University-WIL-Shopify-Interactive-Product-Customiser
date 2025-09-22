@@ -1,5 +1,7 @@
 import { useRef, useState, useEffect } from "react";
 
+const STARPOINTS = 13;
+
 export default function SelectionToolAdmin({ imageSrc, onSelectBox, initialBox }) {
   const imgRef = useRef(null);
 
@@ -29,7 +31,7 @@ export default function SelectionToolAdmin({ imageSrc, onSelectBox, initialBox }
         cy: initialBox.cy * rect.height,
         rOuter: initialBox.rOuter * rect.width,
         rInner: initialBox.rInner * rect.width,
-        points: 5,
+        points: STARPOINTS,
       });
     } else {
       setBox({
@@ -105,7 +107,7 @@ export default function SelectionToolAdmin({ imageSrc, onSelectBox, initialBox }
       const cy = start.y;
       const rOuter = Math.hypot(x - start.x, y - start.y);
       const rInner = rOuter * 0.5;
-      const points = 5;
+      const points = STARPOINTS;
       const newStar = { cx, cy, rOuter, rInner, points };
       setBox(newStar);
       if (onSelectBox) {

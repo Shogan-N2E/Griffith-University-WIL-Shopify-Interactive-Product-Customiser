@@ -64,6 +64,11 @@ model DesignArea {
   cy            Float?
   rx            Float?
   ry            Float?
+  // Star coords
+  rOuter        Float?
+  rInner        Float?
+  points        Int?
+
 
   angle         Angle @relation(fields: [imageId], references: [id])
   imageId       Int

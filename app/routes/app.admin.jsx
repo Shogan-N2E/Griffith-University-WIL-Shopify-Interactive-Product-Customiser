@@ -36,13 +36,22 @@ function getDesignAreaCreate(selectionBox) {
       w: selectionBox.width,
       h: selectionBox.height,
     };
-  } else {
+  } else if (selectionBox.shape === "ellipse") {
     return {
       shape: "ellipse",
       cx: selectionBox.cx,
       cy: selectionBox.cy,
       rx: selectionBox.rx,
       ry: selectionBox.ry,
+    };
+  } else if (selectionBox.shape === "star") {
+    return {
+      shape: "star",
+      cx: selectionBox.cx,
+      cy: selectionBox.cy,
+      rOuter: selectionBox.rOuter,
+      rInner: selectionBox.rInner,
+      points: selectionBox.points,
     };
   }
 }
@@ -182,12 +191,20 @@ export default function Admin() {
                       <p>w: {customisableProduct.selectionBox.width}</p>
                       <p>h: {customisableProduct.selectionBox.height}</p>
                     </>
-                  ) : (
+                  ) : customisableProduct.selectionBox.shape === "ellipse" ? (
                     <>
                       <p>cx: {customisableProduct.selectionBox.cx}</p>
                       <p>cy: {customisableProduct.selectionBox.cy}</p>
                       <p>rx: {customisableProduct.selectionBox.rx}</p>
                       <p>ry: {customisableProduct.selectionBox.ry}</p>
+                    </>
+                  ) : (
+                    <>
+                      <p>cx: {customisableProduct.selectionBox.cx}</p>
+                      <p>cy: {customisableProduct.selectionBox.cy}</p>
+                      <p>rOuter: {customisableProduct.selectionBox.rOuter}</p>
+                      <p>rInner: {customisableProduct.selectionBox.rInner}</p>
+                      <p>Points: {customisableProduct.selectionBox.points}</p>
                     </>
                   )}
                 </div>

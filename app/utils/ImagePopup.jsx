@@ -12,7 +12,7 @@ export default function ImagePopup({ src, alt, onSelectBox, initialBox }) {
   const handleSelectBox = (box) => {
     console.log("Box selected:", box);
 
-    // box.shape will be "rectangle" or "ellipse"
+    // box.shape will be "rectangle" or "ellipse" or "star"
     if (onSelectBox) {
       onSelectBox(box);
     }
