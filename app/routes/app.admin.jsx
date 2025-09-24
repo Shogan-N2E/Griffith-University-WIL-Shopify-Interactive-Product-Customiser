@@ -15,11 +15,50 @@ import prisma from "../db.server";
 import ProductSelector from "../utils/ProductSelector";
 import ImagePopup from "../utils/ImagePopup";
 
+//function extractId(gid) {
+  //const id = gid.split("/").pop();
+  //return id;
+//}
+
 //Ensures the request is authenticated with Shopify before rendering
 export const loader = async ({ request }) => {
   await authenticate.admin(request);
   return null;
 };
+
+// Sets design area dimensions based on shape selection.
+function getDesignAreaCreate(selectionBox) {
+  if (selectionBox.shape === "rectangle") {
+    return {
+      shape: "rectangle",
+      x: selectionBox.x,
+      y: selectionBox.y,
+      w: selectionBox.width,
+      h: selectionBox.height,
+    };
+  } else if (selectionBox.shape === "ellipse") {
+    return {
+      shape: "ellipse",
+      cx: selectionBox.cx,
+      cy: selectionBox.cy,
+      rx: selectionBox.rx,
+      ry: selectionBox.ry,
+    };
+  } else if (selectionBox.shape === "star") {
+    return {
+      shape: "star",
+      cx: selectionBox.cx,
+      cy: selectionBox.cy,
+      rOuter: selectionBox.rOuter,
+      rInner: selectionBox.rInner,
+      points: selectionBox.points,
+    };
+  }
+}
+
+function getDesignAreaUpdate(selectionBox) {
+  return getDesignAreaCreate(selectionBox);
+}
 
 //Handles saving/updating a customisable product in Prisma
 export const action = async ({ request }) => {
@@ -33,28 +72,57 @@ export const action = async ({ request }) => {
 
   const product = JSON.parse(raw);
 
-  // Persist product in database (update if exists, otherwise create new record)
-  await prisma.CustomisableProduct.upsert({
-    where: { shopifyId: product.id },
+  const productId = product.id;
+  const variantId = product.variantId;
+
+  //const productId = extractId(product.id);
+  //const variantId = extractId(product.variantId);
+  //console.log(productId);
+  //console.log(variantId);
+
+await prisma.CustomisableProduct.upsert({
+    where: { variantId },
     update: {
-      imageUrl: product.image,
-      itemName: product.title,
-      designAreaX: product.selectionBox.x,
-      designAreaY: product.selectionBox.y,
-      designAreaW: product.selectionBox.width,
-      designAreaH: product.selectionBox.height,
+      angles: {
+        upsert: {
+          // Use a UID for the angles
+          // However for simplicity we are only using 1 angle and hard-coding the uid in
+          where: { id: 1 },
+          update: {
+            imageUrl: product.imageUrl,
+            designAreas: {
+              upsert: {
+                where: { id: 1 }, // <-- same here, because only 1 design area we're hard coding in a UID for simplicity
+                update: getDesignAreaUpdate(product.selectionBox),
+                create: getDesignAreaCreate(product.selectionBox),
+              },
+            },
+          },
+          create: {
+            imageUrl: product.imageUrl,
+            designAreas: {
+              create: getDesignAreaCreate(product.selectionBox),
+            },
+          },
+        },
+      },
     },
     create: {
-      shopifyId: product.id,
+      productId,
+      variantId,
+      imageUrl: product.imageUrl,
       itemName: product.title,
-      imageUrl: product.image,
-      designAreaX: product.selectionBox.x,
-      designAreaY: product.selectionBox.y,
-      designAreaW: product.selectionBox.width,
-      designAreaH: product.selectionBox.height,
+      angles: {
+        create: {
+          imageUrl: product.imageUrl,
+          designAreas: {
+            create: getDesignAreaCreate(product.selectionBox),
+          },
+        },
+      },
     },
   });
-
+  
   return { success: true };
 };
 
@@ -82,7 +150,7 @@ export default function Admin() {
     );
   };
 
-  return (
+    return (
     <Page>
       <TitleBar title="Product Customiser Admin Interface" />
       <BlockStack gap="200">
@@ -107,8 +175,8 @@ export default function Admin() {
               </Text>
               {customisableProduct ? (
                 <ImagePopup
-                  src={customisableProduct.image}
-                  alt="image"
+                  src={customisableProduct.imageUrl}
+                  alt="Product Image"
                   onSelectBox={(newBox) =>
                     setCustomisableProduct((prev) => ({
                       ...prev,
@@ -123,12 +191,34 @@ export default function Admin() {
                 </Text>
               )}
               {/* Normalised coordinates for selected design area */}
+            
               {customisableProduct?.selectionBox && (
                 <div>
-                  <p>x: {customisableProduct.selectionBox.x}</p>
-                  <p>y: {customisableProduct.selectionBox.y}</p>
-                  <p>w: {(customisableProduct.selectionBox.width)}</p>
-                  <p>h: {customisableProduct.selectionBox.height}</p>
+                  <p>Shape: {customisableProduct.selectionBox.shape}</p>
+
+                  {customisableProduct.selectionBox.shape === "rectangle" ? (
+                    <>
+                      <p>x: {customisableProduct.selectionBox.x}</p>
+                      <p>y: {customisableProduct.selectionBox.y}</p>
+                      <p>w: {customisableProduct.selectionBox.width}</p>
+                      <p>h: {customisableProduct.selectionBox.height}</p>
+                    </>
+                  ) : customisableProduct.selectionBox.shape === "ellipse" ? (
+                    <>
+                      <p>cx: {customisableProduct.selectionBox.cx}</p>
+                      <p>cy: {customisableProduct.selectionBox.cy}</p>
+                      <p>rx: {customisableProduct.selectionBox.rx}</p>
+                      <p>ry: {customisableProduct.selectionBox.ry}</p>
+                    </>
+                  ) : (
+                    <>
+                      <p>cx: {customisableProduct.selectionBox.cx}</p>
+                      <p>cy: {customisableProduct.selectionBox.cy}</p>
+                      <p>rOuter: {customisableProduct.selectionBox.rOuter}</p>
+                      <p>rInner: {customisableProduct.selectionBox.rInner}</p>
+                      <p>Points: {customisableProduct.selectionBox.points}</p>
+                    </>
+                  )}
                 </div>
               )}
             </Card>
@@ -150,7 +240,7 @@ export default function Admin() {
                   Save Customisable Product
                 </Button>
               )}
-              
+
               {/* Temporary success banner */}
               {showBanner && (
                 <Banner
@@ -168,4 +258,3 @@ export default function Admin() {
     </Page>
   );
 }
-

@@ -90,26 +90,27 @@ async function fetchProduct(productId) {
   }
 }
 
-const TempVariantID = "gid://shopify/ProductVariant/51345181180135";
+const TempVariantID = "gid://shopify/ProductVariant/51406928806119";
 
 // Main product customiser view
 export default function Customiser() {
   const { prismaData } = useLoaderData();
 
+
   //-----States-----
   const [showLayerPanel, setShowLayerPanel] = useState(false); // Layer panel toggle.
   const [selectedLayerId, setSelectedLayerId] = useState(null); // Active layer.
   const [imageDims, setImageDims] = useState({ width: 0, height: 0 }); // Product image dimensions.
-  const [variant, setVariant] = useState(TempVariantID); // Product variant ID.
+  const [variant, setVariant] = useState(prismaData?.variantId || TempVariantID); // Product variant ID.
   const [views, setViews] = useState(["Front"]); // Angles
-  const [angleImages, setAngleImages] = useState([]); // Angle's image urls.
+  const [angleImages, setAngleImages] = useState(["tshirt.png"]); // Angle's image urls.
   const [canvasTexts, setCanvasTexts] = useState([]); // Text Objects
   const [canvasImages, setCanvasImages] = useState([]); //Image Objects
+  const [selectedAngle, setSelectedAngle] = useState({view: "", image: ""});
   //Product data
   const [product, setProduct] = useState({
     name: "Cant find product",
     basePrice: 0,
-    image: "",
     minimumQuantity: "",
     availableForSale: false
   });
@@ -123,37 +124,24 @@ export default function Customiser() {
   * Updates on prisma database or variant id changes
   */ 
   useEffect(() => {
-    if (!prismaData?.shopifyId || !variant) return;
+    if (!prismaData?.productId || !variant) return;
 
     const loadProduct = async () => {
       try {
-        const prod = await fetchProduct(prismaData.shopifyId);
+        const prod = await fetchProduct(prismaData.productId);
         // Find selected variant in Shopify response
         const variantNode = prod.variants?.edges?.find(
           edge => edge.node.id === variant
         )?.node;
-        console.log(variant);
-        // Set product image, based on priority of image source found.
-        const fallbackImage = "/no-image-found.png"; // static asset in /public
-        const variantImage = variantNode?.image?.url || null;
-        const productImage = prod.images?.edges?.[0]?.node?.url || null;
-        const prismaImage = prismaData?.imageUrl || null;
-
-        const chosenImage =
-          variantImage || productImage || prismaImage || fallbackImage;
 
         // Build product object with Shopify + Prisma data
         setProduct({
           name: prod.title,
           basePrice: variantNode?.price?.amount || prod.variants?.edges?.[0]?.node?.price?.amount || 0,
-          image: chosenImage,
           minimumQuantity: prismaData?.minQuantity || 1,
           available: variantNode?.availableForSale || true,
           options: variantNode?.selectedOptions || "",
         });
-
-        // Extract all product images for angle selector (if any)
-          setAngleImages([chosenImage]); //DEBUG: Set to main image until angles are introduced 
 
       } catch (err) {
         console.error("Failed to fetch product:", err);
@@ -161,7 +149,31 @@ export default function Customiser() {
     };
 
     loadProduct();
-  }, [prismaData?.shopifyId, variant]);
+  }, [prismaData?.productId, variant]);
+
+useEffect(() => {
+  if (!prismaData) return;
+
+  // Map angle.imageUrl values to array
+  const urls = prismaData.angles?.map(angle => angle.imageUrl) || [];
+
+  // Set angle images state
+  setAngleImages(urls);
+
+  // DEBUG: change to prisma, Give each angle a view label 
+  const viewLabels = prismaData.angles.map((_, i) => `View ${i + 1}`);
+  setViews(viewLabels);
+
+  // Optional: also set a default selected angle
+  if (prismaData.angles.length > 0) {
+    const first = prismaData.angles[0];
+    setSelectedAngle({
+      view: viewLabels[0],
+      image: first.imageUrl,
+      designArea: first.designAreas?.[0] || null,
+    });
+  }
+}, [prismaData]);
 
 // Update canvas dimensions on window resize
   useEffect(() => {
@@ -231,6 +243,17 @@ export default function Customiser() {
     }
   };
 
+  function handleSelectAngle(index) {
+  const angle = prismaData.angles[index];
+  if (!angle) return;
+
+  setSelectedAngle({
+    view: views[index],
+    image: angle.imageUrl,
+    designArea: angle.designAreas?.[0] || null,
+  });
+  }
+
   return (
     <>
       <div className="h-screen flex flex-col bg-white font-inter overflow-hidden">
@@ -267,6 +290,7 @@ export default function Customiser() {
                   handleSelectionChange={handleSelectionChange}
                   setCanvasTexts={setCanvasTexts}
                   setCanvasImages={setCanvasImages}
+                  selectedAngle={selectedAngle}
                 />
 
                 {/* Right of canvas: angle selector */}

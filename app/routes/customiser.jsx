@@ -1,7 +1,69 @@
+import { useEffect, useState } from "react";
+
+export const loader = async ({ request }) => {
+  const res = new Response();
+  res.headers.set(
+    "Content-Security-Policy",
+    "frame-ancestors 'self' https://*.myshopify.com"
+  );
+  return res;
+}
+
 export default function Customiser() {
+  const [variantId, setVariantId] = useState(null);
+  const [appUrl, setAppUrl] = useState(null);
+  const [customisableProduct, setCustomisableProduct] = useState(null);
+  const [error, setError] = useState("");
+
+
+  useEffect(() => {
+    // Only run in the browser
+    if (typeof window === "undefined") return;
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const variantId = urlParams.get("id");
+    const appUrl = urlParams.get("appUrl");
+
+    console.log(variantId);
+    console.log(appUrl);
+
+    if (!variantId) {
+      setError("No variant ID provided");
+      return;
+    }
+
+    setVariantId(variantId);
+    setAppUrl(appUrl);
+
+    let cancelled = false;
+
+    async function loadProduct() {
+      try {
+        const res = await fetch(`${appUrl}/api/customisableProduct/${variantId}`);
+        if (!res.ok) {
+          if (!cancelled) setError("No customisable product found.");
+          return;
+        }
+        const data = await res.json();
+        if (!cancelled) setCustomisableProduct(data);
+      } catch (e) {
+        if (!cancelled) setError("Failed to load customiser config.");
+      }
+    }
+
+    loadProduct();
+
+    return () => { cancelled = true; };
+  }, []);
+
+  if (error) return <div>{error}</div>;
+  if (!customisableProduct) return <div>Loading customiser...</div>;
+
   return (
     <div>
       <h1>Product Customiser</h1>
+      <pre>{JSON.stringify(customisableProduct, null, 2)}</pre>
+      {/* Insert customiser UI here */}
     </div>
   );
 }

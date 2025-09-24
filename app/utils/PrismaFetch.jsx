@@ -10,6 +10,13 @@ export async function getProducts() {
 // Fetch a single customisable product by its unique ID
 export async function getProductById(id) {
   return prisma.customisableProduct.findUnique({
-    where: { id }, // Match the row where the `id` column equals the provided id
+    where: { id },
+    include: {
+      angles: {
+        include: {
+          designAreas: true, // include the design area(s) for each angle
+        },
+      },
+    },
   });
 }

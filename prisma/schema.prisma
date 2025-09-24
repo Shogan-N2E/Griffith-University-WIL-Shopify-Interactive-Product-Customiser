@@ -33,13 +33,45 @@ model Session {
 
 model CustomisableProduct {
   id            Int       @id @default(autoincrement())
-  shopifyId     String    @unique
-  imageUrl      String
+  productId     String
+  variantId     String    @unique
   itemName      String
-  designAreaX   Float
-  designAreaY   Float
-  designAreaW   Float
-  designAreaH   Float
+  imageUrl      String
+  angles        Angle[]
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
+}
+
+model Angle {
+  id              Int                 @id @default(autoincrement())
+  product         CustomisableProduct @relation(fields: [customProductId], references: [id], onDelete: Cascade)
+  customProductId Int                 // FK to CustomisableProduct.id
+  imageUrl        String
+  designAreas     DesignArea[]
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model DesignArea {
+  id            Int   @id @default(autoincrement())
+  shape         String // "rectangle" | "ellipse" | "star"
+
+  // Rectangle coords
+  x             Float?
+  y             Float?
+  w             Float?
+  h             Float?
+  // Ellipse coords
+  cx            Float?
+  cy            Float?
+  rx            Float?
+  ry            Float?
+  // Star coords
+  rOuter        Float?
+  rInner        Float?
+  points        Int?
+
+
+  angle         Angle @relation(fields: [imageId], references: [id], onDelete: Cascade)
+  imageId       Int
 }

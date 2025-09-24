@@ -1,8 +1,9 @@
 
 import DesignArea from "../utils/DesignArea";
+import {StarDesignAreaWrapper} from "../utils/CalculateStar";
+
 
 export default function CenterCanvas({
-  prismaData, // Data from the backend
   imgRef, // Ref to the main product image
   imageDims, // Current displayed image dimensions (width & height)
   setImageDims, // Setter to update imageDims state
@@ -10,7 +11,10 @@ export default function CenterCanvas({
   handleSelectionChange, //Callback to change active object
   setCanvasTexts, //Callback to update all text elements on the canvas
   setCanvasImages, // Callback to update all image elements on the canvas
-}) {
+  selectedAngle,
+}) 
+{
+  
   return (
     <div className="flex-1 flex justify-center items-center relative bg-white">
         {/* Container to center the canvas and image */}
@@ -18,7 +22,7 @@ export default function CenterCanvas({
         {/* Main product image */}
         <img
           ref={imgRef}
-          src={prismaData.imageUrl}
+          src={selectedAngle.image}
           style={{ maxWidth: 600, height: "auto", display: "block" }}
           className="z-10"
           onLoad={(e) => {
@@ -29,35 +33,112 @@ export default function CenterCanvas({
         />
 
         {/* Render DesignArea overlay only if image dimensions are available */}
-        {imageDims.width > 0 && (
-          <div
-            style={{
-            // Scale and position the design area relative to the image
-              position: "absolute",
-              width: `${prismaData.designAreaW * imageDims.width}px`,
-              height: `${prismaData.designAreaH * imageDims.height}px`,
-              top: `${prismaData.designAreaY * imageDims.height}px`,
-              left: `${prismaData.designAreaX * imageDims.width}px`,
-            }}
-            className="absolute border-black rounded-lg border-2 border-dashed flex justify-center items-center overflow-hidden"
-          >
-            {/* Interactive design canvas */}
-            <DesignArea
-              ref={designAreaRef} // Allow parent to control DesignArea (e.g., add/select elements)
-              coords={{
-                x: 0,
-                y: 0,
-                width: prismaData.designAreaW * imageDims.width,
-                height: prismaData.designAreaH * imageDims.height,
-              }}
-              className="w-full h-full"
-              onTextsChange={setCanvasTexts} // Update parent state when text elements change
-              onImagesChange={setCanvasImages} // Update parent state when image elements change
-              onSelectionChange={handleSelectionChange} // Notify parent when an element is selected
-            />
-          </div>
+        {imageDims.width > 0 && selectedAngle.designArea && (
+          <>
+            {selectedAngle.designArea.shape === "rectangle" && (
+              <div
+                style={{
+                  position: "absolute",
+                  width: `${selectedAngle.designArea.w * imageDims.width}px`,
+                  height: `${selectedAngle.designArea.h * imageDims.height}px`,
+                  top: `${selectedAngle.designArea.y * imageDims.height}px`,
+                  left: `${selectedAngle.designArea.x * imageDims.width}px`,
+                  boxSizing: "border-box",
+                }}
+                className="absolute border-black border-2 border-dashed flex justify-center items-center overflow-hidden"
+              >
+                <DesignArea
+                  ref={designAreaRef}
+                  coords={{
+                    x: 0,
+                    y: 0,
+                    width: selectedAngle.designArea.w * imageDims.width,
+                    height: selectedAngle.designArea.h * imageDims.height,
+                  }}
+                  className="w-full h-full"
+                  onTextsChange={setCanvasTexts}
+                  onImagesChange={setCanvasImages}
+                  onSelectionChange={handleSelectionChange}
+                />
+              </div>
+            )}
+
+            {selectedAngle.designArea.shape === "ellipse" && (
+              <div>
+                <div>
+                  <svg
+                    style={{ position: "absolute", top: 0, left: 0 }}
+                    width={imageDims.width}
+                    height={imageDims.height}
+                    
+                  >
+                    <ellipse
+                      cx={selectedAngle.designArea.cx * imageDims.width}
+                      cy={selectedAngle.designArea.cy * imageDims.height}
+                      rx={selectedAngle.designArea.rx * imageDims.width}
+                      ry={selectedAngle.designArea.ry * imageDims.height}
+                      stroke="black"
+                      strokeDasharray="6 4"
+                      fill="none"
+                    />
+                  </svg>
+                </div>
+                <div 
+                style={{
+                  position: "absolute",
+                  width: `${selectedAngle.designArea.rx*2 * imageDims.width}px`,
+                  height: `${selectedAngle.designArea.ry*2 * imageDims.height}px`,
+                  top: `${(selectedAngle.designArea.cy * imageDims.height)-(selectedAngle.designArea.ry * imageDims.height)}px`,
+                  left: `${(selectedAngle.designArea.cx * imageDims.width)-(selectedAngle.designArea.rx * imageDims.width)}px`,
+                  borderRadius: "50%",
+                  boxSizing: "border-box",
+                }}
+                className="absolute flex justify-center items-center overflow-hidden"
+                >
+                  <DesignArea
+                    ref={designAreaRef}
+                    coords={{
+                      x: 0,
+                      y: 0,
+                      width: selectedAngle.designArea.rx*2 * imageDims.width,
+                      height: selectedAngle.designArea.ry*2 * imageDims.height,
+                    }}
+                    className="w-full h-full"
+                    onTextsChange={setCanvasTexts}
+                    onImagesChange={setCanvasImages}
+                    onSelectionChange={handleSelectionChange}
+                  />
+                </div>
+              </div>
+            )}
+
+
+            {selectedAngle?.designArea?.shape === "star" && (
+              <StarDesignAreaWrapper
+                designArea={selectedAngle.designArea}
+                imageDims={imageDims}
+              >
+                <DesignArea
+                  ref={designAreaRef}
+                  // coordinates are relative to wrapper: x:0,y:0,width:size,height:size
+                  // so compute size same way as wrapper code if you need to pass explicit numbers:
+                  coords={{
+                    x: 0,
+                    y: 0,
+                    width: (selectedAngle.designArea.rOuter * imageDims.width) * 2,
+                    height: (selectedAngle.designArea.rOuter * imageDims.width) * 2,
+                  }}
+                  className="w-full h-full"
+                  onTextsChange={setCanvasTexts}
+                  onImagesChange={setCanvasImages}
+                  onSelectionChange={handleSelectionChange}
+                />
+              </StarDesignAreaWrapper>
+            )}
+          </>
         )}
       </div>
     </div>
   );
 }
+

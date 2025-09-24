@@ -19,13 +19,16 @@ export async function action({ request }) {
 
   // Handle product deletion
   if (actionType === "deleteProduct") {
-    const productId = formData.get("productId");
+  const id = formData.get("id");
 
-    await prisma.CustomisableProduct.delete({
-      where: { id: Number(productId) },
+  if (id) {
+    await prisma.customisableProduct.delete({
+      where: { id: Number(id) }, // cascade deletes related Angles & DesignAreas
     });
-
     return { success: true, deleted: true };
+
+  }
+  return redirect("/"); // reload page after deletion
   }
   // Return a fallback response if no action was matched
   return { success: false };
@@ -74,10 +77,10 @@ return (
         {/* Delete button for removing the product */}
         <Form method="post" className="top-2">
           <input type="hidden" name="_action" value="deleteProduct" />
-          <input type="hidden" name="productId" value={product.id} />
+          <input type="hidden" name="id" value={product.id} />
           <button
             type="submit"
-            className="bg-red-600 text-white text-xs px-2 py-1 rounded hover:bg-red-700 shadow"
+            className="bg-red-600 text-white text-xs px-2 py-1 rounded hover:bg-red-700 shadow"            
           >
             Delete
           </button>
