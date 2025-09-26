@@ -639,8 +639,7 @@ export default function TextItem({
                   >
                     <textPath 
                       href={`#curve-path-${id}`} 
-                      startOffset="50%"
-                      textAnchor="middle"
+                      textAnchor="start"
                     >
                       {curvedPath.textContent || 'Click to edit'}
                     </textPath>

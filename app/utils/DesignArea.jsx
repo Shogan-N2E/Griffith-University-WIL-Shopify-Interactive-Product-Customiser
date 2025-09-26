@@ -258,17 +258,19 @@ const updatePosition = (id, pos) => {
   //----Render-----
   return (
     <svg
+      xmlns="http://www.w3.org/2000/svg" 
+      xmlns:xlink="http://www.w3.org/1999/xlink"
       ref={svgRef}
       id="design-svg"
-      style={{
-        position: "absolute",
-        left: x,
-        top: y,
-        width: width,
-        height: height,
-      }}
+      left= {x}
+      top= {y}
+      width= {width}
+      height= {height}
+      viewBox={`${x} ${y} ${width} ${height}`}
+
       onClick={handleCanvasClick}
     >
+      
        {/* Render all visible text items */}
       {texts.map(({ id, x, y, text, isEditing, visible, fontSize = 18, font = "Comic Neue", isBold = false, isItalic = false, isUnderline = false, isStrikethrough = false, rotation = 0, textAlign = 'left', color = '#000000', isCurved = false, curveType = 'Arch Up', curveIntensity = 0 }) => (
         visible && (
