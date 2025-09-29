@@ -15,6 +15,54 @@ import prisma from "../db.server";
 import ProductSelector from "../utils/ProductSelector";
 import ImagePopup from "../utils/ImagePopup";
 
+// Queries Shopify Storefront API for full product details
+async function fetchProduct(productId) {
+  const query = `
+query getProductImages($id: ID!) {
+  product(id: $id) {
+    images(first: 250) {
+      edges {
+        node {
+          id
+          originalSrc
+          altText
+        }
+      }
+    }
+  }
+}
+  `;
+
+  try {
+    const response = await StorefrontFetch(query, { id: productId });
+
+    // Check if fetch failed or returned no data
+    if (!response) {
+      throw new Error("No response from StorefrontFetch");
+    }
+
+    // GraphQL might return an `errors` array
+    if (response.errors) {
+      console.error("GraphQL Errors:", response.errors);
+      throw new Error(response.errors.map(e => e.message).join(", "));
+    }
+
+    // Check for userErrors from Shopify mutation
+    const userErrors = response.data?.cartLinesAdd?.userErrors;
+    if (userErrors && userErrors.length > 0) {
+      console.error("Shopify User Errors:", userErrors);
+      throw new Error(userErrors.map(e => e.message).join(", "));
+    }
+
+    // Return full product node from Shopify
+    return response.data.node;
+
+  } catch (error) {
+    console.error("Fetch products failed:", error);
+    throw error;
+  }
+}
+
 //function extractId(gid) {
   //const id = gid.split("/").pop();
   //return id;
@@ -80,49 +128,44 @@ export const action = async ({ request }) => {
   //console.log(productId);
   //console.log(variantId);
 
-await prisma.CustomisableProduct.upsert({
+  const imagesWithAreas = product.images?.filter(img => img.selectionBox);
+  if (!imagesWithAreas || imagesWithAreas.length === 0) {
+    return { success: false, error: "Each view must have a design area." };
+  }
+
+await prisma.customisableProduct.upsert({
     where: { variantId },
     update: {
+      itemName: product.title,
+      imageUrl: product.imageUrl,
       angles: {
-        upsert: {
-          // Use a UID for the angles
-          // However for simplicity we are only using 1 angle and hard-coding the uid in
-          where: { id: 1 },
-          update: {
-            imageUrl: product.imageUrl,
-            designAreas: {
-              upsert: {
-                where: { id: 1 }, // <-- same here, because only 1 design area we're hard coding in a UID for simplicity
-                update: getDesignAreaUpdate(product.selectionBox),
-                create: getDesignAreaCreate(product.selectionBox),
-              },
-            },
+        deleteMany: {}, 
+        create: imagesWithAreas.map((img) => ({
+          imageUrl: img.url,
+          viewName: img.name,
+          designAreas: {
+            create: getDesignAreaCreate(img.selectionBox),
           },
-          create: {
-            imageUrl: product.imageUrl,
-            designAreas: {
-              create: getDesignAreaCreate(product.selectionBox),
-            },
-          },
-        },
+        })),
       },
     },
     create: {
       productId,
       variantId,
-      imageUrl: product.imageUrl,
       itemName: product.title,
+      imageUrl: product.imageUrl, 
       angles: {
-        create: {
-          imageUrl: product.imageUrl,
+        create: imagesWithAreas.map((img) => ({
+          imageUrl: img.url,
+          viewName: img.name,
           designAreas: {
-            create: getDesignAreaCreate(product.selectionBox),
+            create: getDesignAreaCreate(img.selectionBox),
           },
-        },
+        })),
       },
     },
   });
-  
+
   return { success: true };
 };
 
@@ -150,7 +193,7 @@ export default function Admin() {
     );
   };
 
-    return (
+  return (
     <Page>
       <TitleBar title="Product Customiser Admin Interface" />
       <BlockStack gap="200">
@@ -171,55 +214,42 @@ export default function Admin() {
           <Layout.Section>
             <Card>
               <Text as="h2" variant="headingMd">
-                Select your design area!
+                Select your design areas!
               </Text>
+
               {customisableProduct ? (
-                <ImagePopup
-                  src={customisableProduct.imageUrl}
-                  alt="Product Image"
-                  onSelectBox={(newBox) =>
-                    setCustomisableProduct((prev) => ({
-                      ...prev,
-                      selectionBox: newBox,
-                    }))
-                  }
-                  initialBox={customisableProduct.selectionBox}
-                />
+                customisableProduct.images?.map((img, index) => (
+                  <div key={index} style={{ marginBottom: "20px" }}>
+                    <Text as="h3" variant="headingSm">
+                      {img.name}
+                    </Text>
+                    <ImagePopup
+                      src={img.url}
+                      alt={img.name}
+                      onSelectBox={(newBox) =>
+                        setCustomisableProduct((prev) => {
+                          const updatedImages = [...prev.images];
+                          updatedImages[index] = {
+                            ...updatedImages[index],
+                            selectionBox: newBox,
+                          };
+                          return { ...prev, images: updatedImages };
+                        })
+                      }
+                      initialBox={img.selectionBox}
+                    />
+
+                    {img.selectionBox && (
+                      <div style={{ marginTop: "10px" }}>
+                        <Text as="p">Shape: {img.selectionBox.shape}</Text>
+                      </div>
+                    )}
+                  </div>
+                ))
               ) : (
                 <Text as="h3" variant="headingMd">
                   No product selected.
                 </Text>
-              )}
-              {/* Normalised coordinates for selected design area */}
-            
-              {customisableProduct?.selectionBox && (
-                <div>
-                  <p>Shape: {customisableProduct.selectionBox.shape}</p>
-
-                  {customisableProduct.selectionBox.shape === "rectangle" ? (
-                    <>
-                      <p>x: {customisableProduct.selectionBox.x}</p>
-                      <p>y: {customisableProduct.selectionBox.y}</p>
-                      <p>w: {customisableProduct.selectionBox.width}</p>
-                      <p>h: {customisableProduct.selectionBox.height}</p>
-                    </>
-                  ) : customisableProduct.selectionBox.shape === "ellipse" ? (
-                    <>
-                      <p>cx: {customisableProduct.selectionBox.cx}</p>
-                      <p>cy: {customisableProduct.selectionBox.cy}</p>
-                      <p>rx: {customisableProduct.selectionBox.rx}</p>
-                      <p>ry: {customisableProduct.selectionBox.ry}</p>
-                    </>
-                  ) : (
-                    <>
-                      <p>cx: {customisableProduct.selectionBox.cx}</p>
-                      <p>cy: {customisableProduct.selectionBox.cy}</p>
-                      <p>rOuter: {customisableProduct.selectionBox.rOuter}</p>
-                      <p>rInner: {customisableProduct.selectionBox.rInner}</p>
-                      <p>Points: {customisableProduct.selectionBox.points}</p>
-                    </>
-                  )}
-                </div>
               )}
             </Card>
           </Layout.Section>
@@ -231,7 +261,7 @@ export default function Admin() {
                 Publish customisation options!
               </Text>
 
-              {customisableProduct?.selectionBox && (
+              {customisableProduct?.images?.every(img => img.selectionBox) && (
                 <Button
                   primary
                   onClick={handleSaveProduct}

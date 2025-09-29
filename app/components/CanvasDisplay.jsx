@@ -11,14 +11,20 @@ export default function CenterCanvas({
   handleSelectionChange, //Callback to change active object
   setCanvasTexts, //Callback to update all text elements on the canvas
   setCanvasImages, // Callback to update all image elements on the canvas
+  canvasTexts,
+  canvasImages,
   selectedAngle,
 }) 
 {
-  
+  if (!selectedAngle || !selectedAngle.image) {
+  return <div>Loading...</div>;
+}
   return (
     <div className="flex-1 flex justify-center items-center relative bg-white">
         {/* Container to center the canvas and image */}
-      <div className="relative">
+        
+      {selectedAngle?.image ? (
+        <div className="relative">
         {/* Main product image */}
         <img
           ref={imgRef}
@@ -56,6 +62,8 @@ export default function CenterCanvas({
                     height: selectedAngle.designArea.h * imageDims.height,
                   }}
                   className="w-full h-full"
+                  texts={canvasTexts}
+                  images={canvasImages}
                   onTextsChange={setCanvasTexts}
                   onImagesChange={setCanvasImages}
                   onSelectionChange={handleSelectionChange}
@@ -104,6 +112,8 @@ export default function CenterCanvas({
                       height: selectedAngle.designArea.ry*2 * imageDims.height,
                     }}
                     className="w-full h-full"
+                    texts={canvasTexts}
+                    images={canvasImages}
                     onTextsChange={setCanvasTexts}
                     onImagesChange={setCanvasImages}
                     onSelectionChange={handleSelectionChange}
@@ -129,6 +139,8 @@ export default function CenterCanvas({
                     height: (selectedAngle.designArea.rOuter * imageDims.width) * 2,
                   }}
                   className="w-full h-full"
+                  texts={canvasTexts}
+                  images={canvasImages}
                   onTextsChange={setCanvasTexts}
                   onImagesChange={setCanvasImages}
                   onSelectionChange={handleSelectionChange}
@@ -138,6 +150,20 @@ export default function CenterCanvas({
           </>
         )}
       </div>
+      ):(
+        <div
+          style={{
+            width: "100%",
+            height: "100%",
+            background: "#f3f3f3",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          No image available
+        </div>
+      )}
     </div>
   );
 }
