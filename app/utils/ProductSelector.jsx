@@ -80,10 +80,10 @@ export default function ProductSelector({ onSelect }) {
       type: "product",
       action: "select",
     });
-    
+
     // If user selected at least one product
     if (selected && selected.length > 0) {
-      const { id, title, variants, images: initialImagesList, handle } = selected[0];
+      const { id, title, variants, images, handle } = selected[0];
 
       const selectedVariant = variants?.[0];
 

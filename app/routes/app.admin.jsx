@@ -7,6 +7,8 @@ import {
   Text,
   Button,
   Banner,
+  EmptyState,
+  Divider,
 } from "@shopify/polaris";
 import { TitleBar } from "@shopify/app-bridge-react";
 import { useFetcher } from "@remix-run/react";
@@ -139,7 +141,7 @@ await prisma.customisableProduct.upsert({
       itemName: product.title,
       imageUrl: product.imageUrl,
       angles: {
-        deleteMany: {}, 
+        deleteMany: {},
         create: imagesWithAreas.map((img) => ({
           imageUrl: img.url,
           viewName: img.name,
@@ -153,7 +155,7 @@ await prisma.customisableProduct.upsert({
       productId,
       variantId,
       itemName: product.title,
-      imageUrl: product.imageUrl, 
+      imageUrl: product.imageUrl,
       angles: {
         create: imagesWithAreas.map((img) => ({
           imageUrl: img.url,
@@ -169,7 +171,7 @@ await prisma.customisableProduct.upsert({
   return { success: true };
 };
 
-// Main display component 
+// Main display component
 export default function Admin() {
   const [customisableProduct, setCustomisableProduct] = useState(null);
   const [showBanner, setShowBanner] = useState(false);
@@ -193,17 +195,28 @@ export default function Admin() {
     );
   };
 
+  const incompleteViews =
+    customisableProduct?.images
+      ?.map((img, i) =>
+        !img.selectionBox ? img.name || `View ${i + 1}` : null
+      )
+      .filter(Boolean) || [];
+
   return (
     <Page>
-      <TitleBar title="Product Customiser Admin Interface" />
-      <BlockStack gap="200">
+      <TitleBar title="Customisable Product Designer" />
+
+      <BlockStack gap="400">
         <Layout>
           {/* Product selection card */}
           <Layout.Section>
             <Card>
-              <BlockStack gap="500">
-                <Text as="h2" variant="headingMd">
-                  Choose an existing product to enable customisation!
+              <BlockStack gap="400">
+                <Text as="h2" variant="headingLg">
+                  Choose a product
+                </Text>
+                <Text variant="bodyMd" tone="subdued">
+                  Select a product to make it customisable.
                 </Text>
                 <ProductSelector onSelect={setCustomisableProduct} />
               </BlockStack>
@@ -213,74 +226,112 @@ export default function Admin() {
           {/* Design area selection card */}
           <Layout.Section>
             <Card>
-              <Text as="h2" variant="headingMd">
-                Select your design areas!
-              </Text>
-
-              {customisableProduct ? (
-                customisableProduct.images?.map((img, index) => (
-                  <div key={index} style={{ marginBottom: "20px" }}>
-                    <Text as="h3" variant="headingSm">
-                      {img.name}
-                    </Text>
-                    <ImagePopup
-                      src={img.url}
-                      alt={img.name}
-                      onSelectBox={(newBox) =>
-                        setCustomisableProduct((prev) => {
-                          const updatedImages = [...prev.images];
-                          updatedImages[index] = {
-                            ...updatedImages[index],
-                            selectionBox: newBox,
-                          };
-                          return { ...prev, images: updatedImages };
-                        })
-                      }
-                      initialBox={img.selectionBox}
-                    />
-
-                    {img.selectionBox && (
-                      <div style={{ marginTop: "10px" }}>
-                        <Text as="p">Shape: {img.selectionBox.shape}</Text>
-                      </div>
-                    )}
-                  </div>
-                ))
-              ) : (
-                <Text as="h3" variant="headingMd">
-                  No product selected.
+              <BlockStack gap="400">
+                <Text as="h2" variant="headingLg">
+                  Select design areas
                 </Text>
-              )}
+
+                {customisableProduct ? (
+                  <BlockStack gap="400">
+                    {customisableProduct.images?.map((img, index) => (
+                      <Card key={index} sectioned>
+                        <InlineStack gap="400" blockAlign="center">
+                          {/* Image column */}
+                          <div style={{ flex: "0 0 300px" }}>
+                            <ImagePopup
+                              src={img.url}
+                              alt={img.name}
+                              onSelectBox={(newBox) =>
+                                setCustomisableProduct((prev) => {
+                                  const updatedImages = [...prev.images];
+                                  updatedImages[index] = {
+                                    ...updatedImages[index],
+                                    selectionBox: newBox,
+                                  };
+                                  return { ...prev, images: updatedImages };
+                                })
+                              }
+                              initialBox={img.selectionBox}
+                            />
+                          </div>
+
+                          {/* Info column */}
+                          <BlockStack gap="200">
+                            <Text as="h3" variant="headingMd">
+                              {img.name || `View ${index + 1}`}
+                            </Text>
+                            {img.selectionBox ? (
+                              <Text as="p" tone="subdued">
+                                Shape: {img.selectionBox.shape}
+                              </Text>
+                            ) : (
+                              <Text as="p" tone="critical">
+                                No design area selected
+                              </Text>
+                            )}
+                          </BlockStack>
+                        </InlineStack>
+                      </Card>
+                    ))}
+                  </BlockStack>
+                ) : (
+                  <EmptyState
+                    heading="No product selected"
+                    image="https://cdn.shopify.com/s/files/1/0262/4071/2726/files/emptystate-files.png"
+                  >
+                    <p>Select a product to start selecting design areas.</p>
+                  </EmptyState>
+                )}
+              </BlockStack>
             </Card>
           </Layout.Section>
 
           {/* Save / publish card */}
           <Layout.Section>
             <Card>
-              <Text as="h2" variant="headingMd">
-                Publish customisation options!
-              </Text>
+              <BlockStack gap="400">
+                <Text as="h2" variant="headingLg">
+                  Publish options
+                </Text>
 
-              {customisableProduct?.images?.every(img => img.selectionBox) && (
-                <Button
-                  primary
-                  onClick={handleSaveProduct}
-                  loading={fetcher.state !== "idle"}
-                >
-                  Save Customisable Product
-                </Button>
-              )}
+                {customisableProduct ? (
+                  <>
+                    {incompleteViews.length === 0 ? (
+                      <InlineStack align="end">
+                        <Button
+                          primary
+                          onClick={handleSaveProduct}
+                          loading={fetcher.state !== "idle"}
+                        >
+                          Save customisable product
+                        </Button>
+                      </InlineStack>
+                    ) : (
+                      <Banner status="warning" title="Incomplete setup">
+                        <p>
+                          Design areas need selecting on views:{" "}
+                          {incompleteViews.join(", ")}
+                        </p>
+                      </Banner>
+                    )}
+                  </>
+                ) : (
+                  <Text as="p" tone="subdued">
+                    Select a product first to enable saving.
+                  </Text>
+                )}
 
-              {/* Temporary success banner */}
-              {showBanner && (
-                <Banner
-                  title="Saved successfully"
-                  status="success"
-                  onDismiss={() => setShowBanner(false)}
-                >
-                  Your customisable product has been saved.
-                </Banner>
-              )}
+                {/* Temporary success banner */}
+                {showBanner && (
+                  <Banner
+                    title="Saved successfully"
+                    status="success"
+                    onDismiss={() => setShowBanner(false)}
+                  >
+                    Your customisable product has been saved.
+                  </Banner>
+                )}
+              </BlockStack>
             </Card>
           </Layout.Section>
         </Layout>
