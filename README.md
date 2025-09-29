@@ -9,6 +9,14 @@ Generate your config file - `shopify app config link`
 Install project dependencies - `npm install`  
 Run local dev server - `shopify app dev`
 
+##Checkout Functionality
+Create 2 product. 
+- Products 1 title: Image-addon, add product variant Option name:Type, Option value: Image Addon and give variant a price$
+- Products 2 title: Text-addon, add product variant Option name:Type, Option value: Text Addon and give variant a price$
+  
+##Changed files
+InformationSidebar.jsx; app.CartManager.jsx; app.customiser.$id.jsx, CheckoutButton.jsx; AddCartButton.jsx
+
 ## Create new development app in admin dashboard with following access scopes:  
 unauthenticated_read_product_listings, unauthenticated_write_checkouts, unauthenticated_read_checkouts  
 
