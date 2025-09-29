@@ -1,130 +1,222 @@
-import { useState} from "react";
-// Helper for sending GraphQL queries to Shopify Storefront API
+import { useState } from "react";
 import StorefrontFetch from "./ShopifyFetch_Storefront";
 
-
-
-
-/* 
------Renders a button that adds a product to the Shopify cart-----
-*Arguments:
-*variantId: ID of product variant in shopify
-*quantity: Number of items to be added(default is 1)
-*customAtrributes: Extra details to be listed in checkout window with product 
-*/
-export default function AddToCartButton({ variantId, quantity = 1, customAttributes = []}) {
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
-
-
-  /*
-  *Sends the data to be inserted into shopify's cart API
-  *Props:
-  *cartId - identifies the sessions cart
-  *lines - Adds the product data to the cart 
-  */
-  async function addToCart(cartId, lines) {
-      setError("");
-      setSuccess("");
-      
-    const query = `
-      mutation addToCart($cartId: ID!, $lines: [CartLineInput!]!) {
-        cartLinesAdd(cartId: $cartId, lines: $lines) {
-          cart {
-            id
-            lines(first: 10) {
-              edges {
-                node {
-                  id
-                  quantity
-                  attributes {
-                    key
-                    value
+// Add items to cart by cart ID
+export async function addToCart(cartId, lines) {
+  const query = `
+    mutation addToCart($cartId: ID!, $lines: [CartLineInput!]!) {
+      cartLinesAdd(cartId: $cartId, lines: $lines) {
+        cart {
+          id
+          lines(first: 10) {
+            edges {
+              node {
+                id
+                quantity
+                merchandise {
+                  product {
+                    title
                   }
+                  priceV2 {
+                    amount
+                  }
+                }
+                attributes {
+                  key
+                  value
                 }
               }
             }
           }
-          userErrors {
-            field
-            message
+          cost {
+            subtotalAmount {
+              amount
+            }
+          }
+        }
+        userErrors {
+          field
+          message
+        }
+      }
+    }
+  `;
+
+  try {
+    const response = await StorefrontFetch(query, { cartId, lines });
+
+    if (!response) throw new Error("No response from StorefrontFetch");
+
+    if (response.errors) {
+      console.error("GraphQL Errors:", response.errors);
+      throw new Error(response.errors.map(e => e.message).join(", "));
+    }
+
+    const userErrors = response.data?.cartLinesAdd?.userErrors;
+    if (userErrors && userErrors.length > 0) {
+      console.error("Shopify User Errors:", userErrors);
+      throw new Error(userErrors.map(e => e.message).join(", "));
+    }
+
+    window.dispatchEvent(new Event("cartUpdated"));
+
+    return response.data?.cartLinesAdd?.cart;
+  } catch (error) {
+    console.error("addToCart failed:", error);
+    throw error;
+  }
+}
+
+// Fetch cart details by ID
+export async function fetchCartById(cartId) {
+  const query = `
+    query getCart($id: ID!) {
+      cart(id: $id) {
+        id
+        lines(first: 20) {
+          edges {
+            node {
+              id
+              quantity
+              merchandise {
+                product {
+                  title
+                }
+                priceV2 {
+                  amount
+                }
+              }
+              attributes {
+                key
+                value
+              }
+            }
+          }
+        }
+        cost {
+          subtotalAmount {
+            amount
           }
         }
       }
-    `;
-
-    try {
-      // Execute mutation request using Shopify Storefront API
-      const response = await StorefrontFetch(query, { cartId, lines });
-
-      // Ensure response was received
-      if (!response) {
-        throw new Error("No response from StorefrontFetch");
-      }
-
-      // Handle top-level GraphQL errors
-      if (response.errors) {
-        console.error("GraphQL Errors:", response.errors);
-        throw new Error(response.errors.map(e => e.message).join(", "));
-      }
-
-      // Handle Shopify-specific user errors
-      if (response.data?.cartLinesAdd?.userErrors?.length > 0) {
-        // Show first error (usually about exceeding stock)
-        setError(response.data?.cartLinesAdd?.userErrors[0].message);
-      } else {
-        // Dispatch event to notify other components that the cart has been updated
-        window.dispatchEvent(new Event("cartUpdated"));
-
-        // Show temporary popup notification
-        setShowPopup(true);
-        setTimeout(() => setShowPopup(false), 1000);;
-      }
-
-      return;
-
-    } catch (error) {
-      console.error("addToCart failed:", error);
-      throw error;
     }
+  `;
+  try {
+    const response = await StorefrontFetch(query, { id: cartId });
+    return response?.data?.cart || null;
+  } catch (error) {
+    console.error("fetchCartById failed:", error);
+    return null;
   }
+}
 
+// Main AddToCartButton component
+export default function AddToCartButton({
+  variantId,
+  quantity = 1,
+  layers = [],
+}) {
   const [showPopup, setShowPopup] = useState(false);
+  const [cartInfo, setCartInfo] = useState(null);
 
-  // Handles button click: retrieves cart ID, adds product, and shows confirmation popup
+  // Variant IDs for addons
+  const textAddonVariantId = "gid://shopify/ProductVariant/47233234960639";
+  const imageAddonVariantId = "gid://shopify/ProductVariant/47240259207423";
+
   async function handleAdd() {
-    const id = localStorage.getItem("shopify_cart_id"); //Pulls cart id from local storage.
-    if(quantity < 1) quantity = 1; //Ensures the quantity is within range.
+    try {
+      let cartId = localStorage.getItem("shopify_cart_id");
 
-    // Call helper function to perform mutation
-    await addToCart(id, [
-      {
-        merchandiseId: variantId,
-        quantity,
-        attributes: customAttributes,
-      },
-    ]);
+      // Create cart if needed
+      if (!cartId) {
+        const createCartQuery = `
+          mutation {
+            cartCreate {
+              cart {
+                id
+                checkoutUrl
+              }
+              userErrors {
+                field
+                message
+              }
+            }
+          }
+        `;
+        const data = await StorefrontFetch(createCartQuery);
+        cartId = data.data.cartCreate.cart.id;
+        localStorage.setItem("shopify_cart_id", cartId);
+        localStorage.setItem("shopify_checkout_url", data.data.cartCreate.cart.checkoutUrl);
+      }
+
+      setShowPopup(true);
+      setTimeout(() => setShowPopup(false), 1000);
+
+      // Prepare line items
+      const lineItems = [
+        {
+          merchandiseId: variantId,
+          quantity,
+          attributes: [
+            { key: "Custom Designs", value: layers.map(l => `${l.type} - ${l.name}`).join(", ") }
+          ]
+        }
+      ];
+
+      // Add a line item for each text layer
+      const textLayers = layers.filter(l => l.type === "text");
+      textLayers.forEach(layer => {
+        lineItems.push({
+          merchandiseId: textAddonVariantId,
+          quantity,
+          attributes: [{ key: "Addon Text", value: layer.name }]
+        });
+      });
+
+      // Add a line item for each image layer
+      const imageLayers = layers.filter(l => l.type === "image");
+      imageLayers.forEach(layer => {
+        lineItems.push({
+          merchandiseId: imageAddonVariantId,
+          quantity,
+          attributes: [{ key: "Addon Image", value: layer.name }]
+        });
+      });
+
+      await addToCart(cartId, lineItems);
+
+      const updatedCart = await fetchCartById(cartId);
+      setCartInfo(updatedCart);
+
+    } catch (err) {
+      console.error("Add to cart error:", err);
+    }
   }
 
   return (
     <div>
-      {/* "Add to Cart" button */}
-        <button 
+      <button
         className="flex-1 flex items-center justify-center gap-2 whitespace-nowrap rounded-full text-base ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 h-12 px-4 bg-red-400 text-black hover:bg-red-500 font-semibold shadow-sm"
-        onClick={handleAdd}>
-          Add to Cart
-        </button>
-        
-        {/* Confirmation popup shown briefly after adding to cart */}
-        <div className="relative">
-          {showPopup && (
-          <div style={{ top: `-50px`, width: `250px`}} className="absolute bg-pink-100 border-2 border-pink-300 text-pink-700 px-8 py-4 rounded-2xl shadow-2xl z-50 text-xl font-semibold items-center gap-2 animate-fadein drop-shadow-lg">
-            <span role="img" aria-label="cart">🛒</span>
-            Added to cart!
-          </div>
-        )}
+        onClick={handleAdd}
+      >
+        Add to Cart
+      </button>
+
+      {showPopup && (
+        <div
+          style={{ top: `-50px`, width: `250px` }}
+          className="absolute bg-pink-100 border-2 border-pink-300 text-pink-700 px-8 py-4 rounded-2xl shadow-2xl z-50 text-xl font-semibold flex items-center gap-2 animate-fadein drop-shadow-lg"
+        >
+          <span role="img" aria-label="cart">🛒</span>
+          Added to cart!
         </div>
-        {error && <p className="text-red-600 mt-2">{error}</p>}
+      )}
+
+      {cartInfo && cartInfo.cost && (
+        <div className="mt-2 text-sm text-gray-700">
+          Subtotal: ${parseFloat(cartInfo.cost.subtotalAmount.amount).toFixed(2)}
+        </div>
+      )}
     </div>
   );
 }

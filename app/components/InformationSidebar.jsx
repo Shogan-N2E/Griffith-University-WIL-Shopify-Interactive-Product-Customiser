@@ -1,5 +1,4 @@
-import { useState } from "react";
-
+import { useEffect, useState } from "react";
 import AddToCartButton from "../utils/AddCartButton";
 import CheckoutButton from "../utils/CheckoutButton";
 
@@ -10,39 +9,74 @@ const priceBreakdown = [
   { label: 'Layout Request', value: 3.19 },
 ];
 
+// Extra costs per text/image layer
+const EXTRA_TEXT_PRICE = 1.5;
+const EXTRA_IMAGE_PRICE = 5.0;
 
-export default function InformationSidebar({variant, product, displayLayers}){
+export default function InformationSidebar({ variant, product, displayLayers }) {
   const [showPriceList, setShowPriceList] = useState(false); // Toggle for showing price breakdown
   const [quantity, setQuantity] = useState(1); // Current order quantity
 
-  // Ensure base price is always stored as a string with 2 decimal places
-  const basePrice = (parseFloat(product.basePrice)).toFixed(2);
+  // Calculate extra costs for text/image layers
+  const textLayers = displayLayers.filter(l => l.type === "text");
+  const imageLayers = displayLayers.filter(l => l.type === "image");
+  const textCount = textLayers.length;
+  const imageCount = imageLayers.length;
+  const extraTextCost = textCount * EXTRA_TEXT_PRICE;
+  const extraImageCost = imageCount * EXTRA_IMAGE_PRICE;
 
-  // Calculate total price based on base price × quantity
-  const calculatePrice = (basePrice) => {
-  return (basePrice * quantity).toFixed(2);
+  // Base price from product data
+  const basePrice = parseFloat(product.basePrice) || 0;
+
+  // Calculate total price based on base price × quantity + extras
+  const calculatePrice = () => {
+    const total = (basePrice + extraTextCost + extraImageCost) * quantity;
+    return total.toFixed(2);
   };
 
-  return(
+  // Addon variant IDs
+  const textAddonVariantId = "gid://shopify/ProductVariant/47233234960639";
+  const imageAddonVariantId = "gid://shopify/ProductVariant/47240259207423";
+
+  // Build cartItems array for checkout
+  const mainLineItem = {
+    merchandiseId: variant,
+    quantity: parseInt(quantity, 10),
+    attributes: [
+      { key: "Custom Designs", value: displayLayers.map(l => `${l.type} - ${l.name}`).join(", ") }
+    ]
+  };
+  const textAddonLineItems = textLayers.map(layer => ({
+    merchandiseId: textAddonVariantId,
+    quantity: parseInt(quantity, 10),
+    attributes: [{ key: "Addon Text", value: layer.name }]
+  }));
+  const imageAddonLineItems = imageLayers.map(layer => ({
+    merchandiseId: imageAddonVariantId,
+    quantity: parseInt(quantity, 10),
+    attributes: [{ key: "Addon Image", value: layer.name }]
+  }));
+  const cartItems = [mainLineItem, ...textAddonLineItems, ...imageAddonLineItems];
+
+  return (
     <div className="p-6 flex flex-col justify-between h-full">
       {/* Product Info */}
       <div className="mb-4 mt-8">
         <h2 className="text-3xl font-semibold text-gray-900 mb-2">{product.name}</h2>
 
-         {/* Display product options (e.g., size, color) */}
+        {/* Display product options (e.g., size, color) */}
         {product.options && Array.isArray(product.options) && product.options.map((opt, idx) => (
           <div key={idx} className="flex gap-2 text-lg">
-          <span className="font-bold">{opt.name}:</span>
-          <span>{opt.value}</span>
+            <span className="font-bold">{opt.name}:</span>
+            <span>{opt.value}</span>
           </div>
         ))}
 
         {/* Base price display */}
         <div className="text-xl text-gray-800 font-semibold mt-2 mb-1">
-          ${basePrice} 
+          ${basePrice.toFixed(2)}
           <span className="text-sm text-gray-800 font-normal"> EACH</span>
-          
-          </div>
+        </div>
       </div>
 
       {/* Quantity */}
@@ -70,7 +104,7 @@ export default function InformationSidebar({variant, product, displayLayers}){
 
             {/* Remove default browser arrows on number input */}
             <style>{`
-              input[type=number]::-webkit-inner-spin-button, 
+              input[type=number]::-webkit-inner-spin-button,
               input[type=number]::-webkit-outer-spin-button {
                 -webkit-appearance: none;
                 margin: 0;
@@ -112,13 +146,23 @@ export default function InformationSidebar({variant, product, displayLayers}){
       {/* Addon Costs Section */}
       <div className="mb-4">
         <h3 className="font-extrabold text-gray-900 mb-4 text-lg">Addon Costs</h3>
+        {textCount > 0 && (
+          <div className="text-sm text-purple-700 mb-2">
+            +${EXTRA_TEXT_PRICE.toFixed(2)} per text added ({textCount} text{textCount > 1 ? "s" : ""}) = <b>${extraTextCost.toFixed(2)}</b> extra
+          </div>
+        )}
+        {imageCount > 0 && (
+          <div className="text-sm text-blue-700 mb-2">
+            +${EXTRA_IMAGE_PRICE.toFixed(2)} per image added ({imageCount} image{imageCount > 1 ? "s" : ""}) = <b>${extraImageCost.toFixed(2)}</b> extra
+          </div>
+        )}
       </div>
 
       {/* Price Summary + Cart/Checkout Actions */}
       <div className="border-t border-gray-200 pt-6 relative">
         <div className="flex justify-between items-center mb-4">
           <span className="text-sm text-gray-600">{quantity}EA</span>
-          <span className="text-xl font-bold text-gray-900">${calculatePrice(basePrice)}</span>
+          <span className="text-xl font-bold text-gray-900">${calculatePrice()}</span>
 
           {/* Toggle button for price breakdown */}
           <button
@@ -132,7 +176,7 @@ export default function InformationSidebar({variant, product, displayLayers}){
             </span>
           </button>
         </div>
-        
+
         {/* Price List Slide */}
         <div
           className="absolute left-0 w-full z-10"
@@ -163,17 +207,11 @@ export default function InformationSidebar({variant, product, displayLayers}){
           <AddToCartButton
             variantId={variant}
             quantity={parseInt(quantity, 10)}
-            customAttributes={[
-              { key: "Custom Designs:", value: " " },
-              ...displayLayers.map((layer, index) => ({
-                  key: (index + 1).toString(),
-                  value: `${layer.type} - ${layer.name}`
-              }))
-            ]}
-          />   
-          <CheckoutButton />
+            layers={displayLayers}
+          />
+          <CheckoutButton cartItems={cartItems} />
         </div>
       </div>
     </div>
-  )
+  );
 }

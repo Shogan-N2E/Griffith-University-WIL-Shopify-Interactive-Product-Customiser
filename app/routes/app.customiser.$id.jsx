@@ -12,13 +12,59 @@ import InformationSidebar from "../components/InformationSidebar";
 import LayerPanel from "../components/LayerPanel";
 import CenterCanvas from "../components/CanvasDisplay";
 
-// Loader fetches product metadata from Prisma database by ID
+// --- Cart & Checkout Logic ---
+async function createCart() {
+  const query = `
+    mutation {
+      cartCreate {
+        cart {
+          id
+          checkoutUrl
+        }
+        userErrors {
+          field
+          message
+        }
+      }
+    }
+  `;
+  const data = await StorefrontFetch(query);
+  if (!data) throw new Error("No response from Shopify");
+  if (data.errors) throw new Error("Shopify GraphQL error");
+  if (data.data?.cartCreate?.userErrors?.length) throw new Error("Shopify user error");
+  if (!data.data?.cartCreate?.cart) throw new Error("Cart was not returned from Shopify");
+  return data.data.cartCreate.cart;
+}
+
+async function addItemsToCart(cartId, lineItems) {
+  const mutation = `
+    mutation cartLinesAdd($cartId: ID!, $lines: [CartLineInput!]!) {
+      cartLinesAdd(cartId: $cartId, lines: $lines) {
+        cart {
+          id
+          checkoutUrl
+        }
+        userErrors {
+          field
+          message
+        }
+      }
+    }
+  `;
+  const variables = { cartId, lines: lineItems };
+  const data = await StorefrontFetch(mutation, variables);
+  if (data.errors || data.data?.cartLinesAdd?.userErrors?.length) {
+    throw new Error("Error adding items to cart");
+  }
+  return data.data.cartLinesAdd.cart;
+}
+// --- End Cart & Checkout Logic ---
+
 export async function loader({params}) {
   const prismaData = await getProductById(Number(params.id));
   return { prismaData };
 }
 
-// Queries Shopify Storefront API for full product details
 async function fetchProduct(productId) {
   const query = `
     query getProduct($id: ID!) {
@@ -45,13 +91,13 @@ async function fetchProduct(productId) {
                   currencyCode
                 }
                 image {
-                  url    
+                  url
                 }
                 selectedOptions {
                   name
                   value
                 }
-                availableForSale                
+                availableForSale
               }
             }
           }
@@ -62,50 +108,29 @@ async function fetchProduct(productId) {
 
   try {
     const response = await StorefrontFetch(query, { id: productId });
-
-    // Check if fetch failed or returned no data
-    if (!response) {
-      throw new Error("No response from StorefrontFetch");
-    }
-
-    // GraphQL might return an `errors` array
-    if (response.errors) {
-      console.error("GraphQL Errors:", response.errors);
-      throw new Error(response.errors.map(e => e.message).join(", "));
-    }
-
-    // Check for userErrors from Shopify mutation
+    if (!response) throw new Error("No response from StorefrontFetch");
+    if (response.errors) throw new Error(response.errors.map(e => e.message).join(", "));
     const userErrors = response.data?.cartLinesAdd?.userErrors;
-    if (userErrors && userErrors.length > 0) {
-      console.error("Shopify User Errors:", userErrors);
-      throw new Error(userErrors.map(e => e.message).join(", "));
-    }
-
-    // Return full product node from Shopify
+    if (userErrors && userErrors.length > 0) throw new Error(userErrors.map(e => e.message).join(", "));
     return response.data.node;
-
   } catch (error) {
     console.error("Fetch products failed:", error);
     throw error;
   }
 }
 
-const TempVariantID = "gid://shopify/ProductVariant/51345181180135";
-
-// Main product customiser view
 export default function Customiser() {
   const { prismaData } = useLoaderData();
 
   //-----States-----
-  const [showLayerPanel, setShowLayerPanel] = useState(false); // Layer panel toggle.
-  const [selectedLayerId, setSelectedLayerId] = useState(null); // Active layer.
-  const [imageDims, setImageDims] = useState({ width: 0, height: 0 }); // Product image dimensions.
-  const [variant, setVariant] = useState(TempVariantID); // Product variant ID.
-  const [views, setViews] = useState(["Front"]); // Angles
-  const [angleImages, setAngleImages] = useState([]); // Angle's image urls.
-  const [canvasTexts, setCanvasTexts] = useState([]); // Text Objects
-  const [canvasImages, setCanvasImages] = useState([]); //Image Objects
-  //Product data
+  const [showLayerPanel, setShowLayerPanel] = useState(false);
+  const [selectedLayerId, setSelectedLayerId] = useState(null);
+  const [imageDims, setImageDims] = useState({ width: 0, height: 0 });
+  const [variant, setVariant] = useState("");
+  const [views, setViews] = useState(["Front"]);
+  const [angleImages, setAngleImages] = useState([]);
+  const [canvasTexts, setCanvasTexts] = useState([]);
+  const [canvasImages, setCanvasImages] = useState([]);
   const [product, setProduct] = useState({
     name: "Cant find product",
     basePrice: 0,
@@ -114,35 +139,34 @@ export default function Customiser() {
     availableForSale: false
   });
 
+  // --- Cart State ---
+  const [cartId, setCartId] = useState(null);
+  const [checkoutUrl, setCheckoutUrl] = useState(null);
+  // --- End Cart State ---
+
   // Refs
-  const imgRef = useRef(null); //reference of the image dimensions
-  const designAreaRef = useRef(null); //reference for the designarea
+  const imgRef = useRef(null);
+  const designAreaRef = useRef(null);
 
-  /*
-  * Pulls data of the product and stores it 
-  * Updates on prisma database or variant id changes
-  */ 
+  // --- Image warning modal state ---
+  const [showImageWarning, setShowImageWarning] = useState(false);
+  const [pendingImageData, setPendingImageData] = useState(null);
+
   useEffect(() => {
-    if (!prismaData?.shopifyId || !variant) return;
-
+    if (!prismaData?.shopifyId) return;
     const loadProduct = async () => {
       try {
         const prod = await fetchProduct(prismaData.shopifyId);
-        // Find selected variant in Shopify response
+        const firstVariantId = prod.variants?.edges?.[0]?.node?.id;
+        setVariant(firstVariantId || "");
         const variantNode = prod.variants?.edges?.find(
-          edge => edge.node.id === variant
+          edge => edge.node.id === (firstVariantId || "")
         )?.node;
-        console.log(variant);
-        // Set product image, based on priority of image source found.
-        const fallbackImage = "/no-image-found.png"; // static asset in /public
+        const fallbackImage = "/no-image-found.png";
         const variantImage = variantNode?.image?.url || null;
         const productImage = prod.images?.edges?.[0]?.node?.url || null;
         const prismaImage = prismaData?.imageUrl || null;
-
-        const chosenImage =
-          variantImage || productImage || prismaImage || fallbackImage;
-
-        // Build product object with Shopify + Prisma data
+        const chosenImage = variantImage || productImage || prismaImage || fallbackImage;
         setProduct({
           name: prod.title,
           basePrice: variantNode?.price?.amount || prod.variants?.edges?.[0]?.node?.price?.amount || 0,
@@ -151,32 +175,42 @@ export default function Customiser() {
           available: variantNode?.availableForSale || true,
           options: variantNode?.selectedOptions || "",
         });
-
-        // Extract all product images for angle selector (if any)
-          setAngleImages([chosenImage]); //DEBUG: Set to main image until angles are introduced 
-
+        setAngleImages([chosenImage]);
       } catch (err) {
         console.error("Failed to fetch product:", err);
       }
     };
-
     loadProduct();
-  }, [prismaData?.shopifyId, variant]);
+  }, [prismaData?.shopifyId]);
 
-// Update canvas dimensions on window resize
   useEffect(() => {
-  const handleResize = () => {
-    if (imgRef.current) {
-      const rect = imgRef.current.getBoundingClientRect();
-      setImageDims({ width: rect.width, height: rect.height });
+    async function initCart() {
+      let id = localStorage.getItem("shopify_cart_id");
+      let url = localStorage.getItem("shopify_checkout_url");
+      if (!id || !url) {
+        const cart = await createCart();
+        id = cart.id;
+        url = cart.checkoutUrl;
+        localStorage.setItem("shopify_cart_id", id);
+        localStorage.setItem("shopify_checkout_url", url);
+      }
+      setCartId(id);
+      setCheckoutUrl(url);
     }
-  };
-  window.addEventListener("resize", handleResize);
-  return () => window.removeEventListener("resize", handleResize);
+    initCart();
   }, []);
 
+  useEffect(() => {
+    const handleResize = () => {
+      if (imgRef.current) {
+        const rect = imgRef.current.getBoundingClientRect();
+        setImageDims({ width: rect.width, height: rect.height });
+      }
+    };
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, []);
 
-  // Build a list of layers for LayerPanel from canvas state
   const displayLayers = (() => {
     const textLayers = canvasTexts.map(text => ({
       id: `text-${text.id}`,
@@ -186,22 +220,19 @@ export default function Customiser() {
       locked: false,
       originalId: text.id
     }));
-
     const imageLayers = canvasImages.map(image => ({
       id: `image-${image.id}`,
-      type: "image", 
+      type: "image",
       name: "Image",
       src: image.src,
       visible: image.visible,
       locked: false,
       originalId: image.id
     }));
-
     const allLayers = [...textLayers, ...imageLayers];
     return allLayers.length > 0 ? allLayers : [];
   })();
 
- // Toggle layer visibility in the canvas.
   const toggleLayerVisible = (id) => {
     if (id.startsWith('text-')) {
       const originalId = parseInt(id.replace('text-', ''));
@@ -216,36 +247,84 @@ export default function Customiser() {
     }
   };
 
-  // Sync object selection to UI.
   const handleSelectionChange = (selection) => {
     if (!selection) return setSelectedLayerId(null);
     if (selection.type === 'text') setSelectedLayerId(`text-${selection.id}`);
     if (selection.type === 'image') setSelectedLayerId(`image-${selection.id}`);
   };
 
-  // Add image to canvas and local state
+  // Show modal and store image data
   const handleImageAdd = (imageData) => {
-    setCanvasImages(prev => [...prev, imageData]);
-    if (designAreaRef.current?.addImage) {
-      designAreaRef.current.addImage(imageData);
-    }
+    setPendingImageData(imageData);
+    setShowImageWarning(true);
   };
+
+  // Handle modal OK: add image to canvas and clear states
+  const handleImageWarningOk = () => {
+    if (pendingImageData) {
+      setCanvasImages(prev => [...prev, pendingImageData]);
+      if (designAreaRef.current?.addImage) {
+        designAreaRef.current.addImage(pendingImageData);
+      }
+    }
+    setShowImageWarning(false);
+    setPendingImageData(null);
+  };
+
+  // Checkout handler
+  async function handleCheckout() {
+    try {
+      if (!cartId || !checkoutUrl || !variant) return;
+      const mainLineItem = {
+        merchandiseId: variant,
+        quantity: 1,
+        attributes: [
+          { key: "Custom Designs", value: displayLayers.map(l => `${l.type} - ${l.name}`).join(", ") }
+        ]
+      };
+      const textAddonLineItems = displayLayers.filter(l => l.type === "text").map(layer => ({
+        merchandiseId: "gid://shopify/ProductVariant/47233234960639",
+        quantity: 1,
+        attributes: [{ key: "Addon Text", value: layer.name }]
+      }));
+      const imageAddonLineItems = displayLayers.filter(l => l.type === "image").map(layer => ({
+        merchandiseId: "gid://shopify/ProductVariant/47240259207423",
+        quantity: 1,
+        attributes: [{ key: "Addon Image", value: layer.name }]
+      }));
+      const lineItems = [mainLineItem, ...textAddonLineItems, ...imageAddonLineItems];
+      await addItemsToCart(cartId, lineItems);
+      window.top.location.href = checkoutUrl;
+    } catch (err) {
+      console.error("Checkout error:", err);
+    }
+  }
 
   return (
     <>
+      {/* Image type warning modal */}
+      {showImageWarning && (
+        <div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-40 z-50">
+          <div className="bg-white rounded shadow-lg p-6 max-w-sm w-full text-center">
+            <div className="text-red-600 font-bold mb-4">
+              Please only upload PNG, JPEG, or SVG images.
+            </div>
+            <button
+              className="bg-yellow-500 text-white px-4 py-2 rounded font-bold"
+              onClick={handleImageWarningOk}
+            >
+              OK
+            </button>
+          </div>
+        </div>
+      )}
       <div className="h-screen flex flex-col bg-white font-inter overflow-hidden">
-        {/* Top banner */}
         <FlairBanner />
-
-        {/* Main layout split into left, center, right sections */}
         <div className="w-full flex gap-0 overflow-hidden flex-1 h-0">
           <div className="flex w-full h-full min-h-0 justify-between">
-            {/* Left + Center + Toolbar cluster */}
             <div className="flex flex-col flex-1 min-w-0">
-              {/* Toolbar */}
-              <Toolbar /> 
+              <Toolbar />
               <div className="flex flex-1 min-h-0 h-0">
-                {/* Left Panel: Layer management */}
                 <LayerPanel
                   showLayerPanel={showLayerPanel}
                   setShowLayerPanel={setShowLayerPanel}
@@ -256,8 +335,6 @@ export default function Customiser() {
                   designAreaRef={designAreaRef}
                   handleImageAdd={handleImageAdd}
                 />
-
-                {/* Center: main design canvas */}
                 <CenterCanvas
                   prismaData={prismaData}
                   imgRef={imgRef}
@@ -268,30 +345,23 @@ export default function Customiser() {
                   setCanvasTexts={setCanvasTexts}
                   setCanvasImages={setCanvasImages}
                 />
-
-                {/* Right of canvas: angle selector */}
-              <AngleSelector
-                views= {views}
-                images= {angleImages}
+                <AngleSelector
+                  views={views}
+                  images={angleImages}
                 />
- 
               </div>
             </div>
-            
-            {/* Right Sidebar: Design tools if object is selected, otherwise product information.*/}
-              <div className="w-[30rem] bg-white border-l border-gray-200 overflow-y-auto h-full min-h-0 flex flex-col">
+            <div className="w-[30rem] bg-white border-l border-gray-200 overflow-y-auto h-full min-h-0 flex flex-col">
               {selectedLayerId && selectedLayerId.startsWith("text-") ? (
-                <TextStyleSidebar 
+                <TextStyleSidebar
                   selectedText={canvasTexts.find(t => `text-${t.id}` === selectedLayerId)}
                   onChangeTextStyle={(style) => {
                     const selectedText = canvasTexts.find(t => `text-${t.id}` === selectedLayerId);
                     if (selectedText && designAreaRef.current?.updateTextStyle) {
-                      console.log('Updating text style:', style, 'for text:', selectedText.id);
                       designAreaRef.current.updateTextStyle(selectedText.id, style);
                     }
                   }}
                   onGoBack={() => {
-                    // Clear text selection and return to previous toolbar
                     setSelectedLayerId(null);
                     if (designAreaRef.current?.clearSelection) {
                       designAreaRef.current.clearSelection();
@@ -299,16 +369,16 @@ export default function Customiser() {
                   }}
                 />
               ) : (
-                <InformationSidebar 
-                product={product}
-                variant={variant}
-                displayLayers={displayLayers}
+                <InformationSidebar
+                  product={product}
+                  variant={variant}
+                  displayLayers={displayLayers}
+                  onCheckout={handleCheckout}
                 />
               )}
             </div>
           </div>
         </div>
-        
       </div>
     </>
   );

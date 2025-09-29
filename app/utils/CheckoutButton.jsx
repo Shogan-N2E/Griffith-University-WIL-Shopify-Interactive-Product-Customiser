@@ -1,12 +1,7 @@
-//Component script for the checkout button.
 import StorefrontFetch from "./ShopifyFetch_Storefront";
 import { useEffect, useState } from "react";
 
-
-/*
------Creates a new cart in Shopify using the Storefront API-----
- * Returns cart ID + checkout URL.
- */
+// Creates a new cart in the Shopify cart API
 async function createCart() {
   const query = `
     mutation {
@@ -22,34 +17,15 @@ async function createCart() {
       }
     }
   `;
-
   const data = await StorefrontFetch(query);
-
-  if (!data) {
-    throw new Error("No response from Shopify");
-  }
-
-  if (data.errors) {
-    console.error("GraphQL errors:", data.errors);
-    throw new Error("Shopify GraphQL error (check console)");
-  }
-
-  if (data.data?.cartCreate?.userErrors?.length) {
-    console.error("Shopify user errors:", data.data.cartCreate.userErrors);
-    throw new Error("Shopify user error (check console)");
-  }
-
-  if (!data.data?.cartCreate?.cart) {
-    console.error("Unexpected Shopify response:", data);
-    throw new Error("Cart was not returned from Shopify");
-  }
-
+  if (!data) throw new Error("No response from Shopify");
+  if (data.errors) throw new Error("Shopify GraphQL error (check console)");
+  if (data.data?.cartCreate?.userErrors?.length) throw new Error("Shopify user error (check console)");
+  if (!data.data?.cartCreate?.cart) throw new Error("Cart was not returned from Shopify");
   return data.data.cartCreate.cart;
 }
 
-/*
- * Retrieves the total cart quantity by ID from Shopify.
- */
+// Get cart quantity in the Shopify cart API
 async function fetchCartQuantity(cartId) {
   const query = `
     query getCart($cartId: ID!) {
@@ -59,135 +35,145 @@ async function fetchCartQuantity(cartId) {
       }
     }
   `;
-
-  const data = await StorefrontFetch(query, {cartId});
-  //console.log(data);
-  if (!data) {
-    throw new Error("No response from Shopify");
-  }
-
-  if (data.errors) {
-    console.error("GraphQL errors:", data.errors);
-    throw new Error("Shopify GraphQL error (check console)");
-  }
-
-  if (data.data?.cart?.userErrors?.length) {
-    console.error("Shopify user errors:", data.data.cartCreate.userErrors);
-    throw new Error("Shopify user error (check console)");
-  }
-
-  if (!data.data?.cart) {
-    console.log("Unexpected Shopify response:", data);
-    throw new Error("Cart quantity was not returned from Shopify");
-  }
+  const data = await StorefrontFetch(query, { cartId });
+  if (!data) throw new Error("No response from Shopify");
+  if (data.errors) throw new Error("Shopify GraphQL error (check console)");
+  if (data.data?.cart?.userErrors?.length) throw new Error("Shopify user error (check console)");
+  if (!data.data?.cart) throw new Error("Cart quantity was not returned from Shopify");
   return data?.data?.cart?.totalQuantity ?? 0;
 }
 
+// Add multiple items to cart
+async function addItemsToCart(cartId, lineItems) {
+  const mutation = `
+    mutation cartLinesAdd($cartId: ID!, $lines: [CartLineInput!]!) {
+      cartLinesAdd(cartId: $cartId, lines: $lines) {
+        cart {
+          id
+          checkoutUrl
+        }
+        userErrors {
+          field
+          message
+        }
+      }
+    }
+  `;
+  const variables = { cartId, lines: lineItems };
+  const data = await StorefrontFetch(mutation, variables);
+  if (data.errors || data.data?.cartLinesAdd?.userErrors?.length) {
+    throw new Error("Error adding items to cart");
+  }
+  return data.data.cartLinesAdd.cart;
+}
 
-
-export default function CheckoutButton() {
-  // Track Shopify cart state
+export default function CheckoutButton({ cartItems }) {
   const [cartId, setCartId] = useState(null);
   const [checkOutUrl, setCheckoutUrl] = useState(null);
   const [cartCount, setCartCount] = useState(0);
 
-  
-  // On mount: load existing cart from localStorage or create new one
   useEffect(() => {
-    const existing = localStorage.getItem("shopify_cart_id");
-    const hasCheckoutURL = localStorage.getItem("shopify_checkout_url");
+    async function init() {
+      try {
+        const existing = localStorage.getItem("shopify_cart_id");
+        const hasCheckoutURL = localStorage.getItem("shopify_checkout_url");
 
-    if (existing) {
-      setCartId(existing);
-      updateCartQuantity(existing);
-    } else {
-      InitCart();
-    }
+        if (existing) {
+          setCartId(existing);
+          await updateCartQuantity(existing);
+        } else {
+          const cart = await createCart();
+          const id = cart.id;
+          const url = cart.checkoutUrl;
+          localStorage.setItem("shopify_cart_id", id);
+          localStorage.setItem("shopify_checkout_url", url);
+          setCartId(id);
+          setCheckoutUrl(url);
+          await updateCartQuantity(id);
+        }
 
-    if (hasCheckoutURL) {
-      setCheckoutUrl(hasCheckoutURL);
+        if (hasCheckoutURL) {
+          setCheckoutUrl(hasCheckoutURL);
+        }
+      } catch (err) {
+        console.error("Init error:", err);
+      }
     }
-    //console.log("cartcount", {cartCount})
+    init();
   }, []);
 
-// Watch for custom "cartUpdated" events and refresh quantity
-useEffect(() => {
-  async function handleCartUpdate() {
+  useEffect(() => {
     if (cartId) {
-      await updateCartQuantity(cartId);
+      updateCartQuantity(cartId);
     }
-  }
+  }, [cartId]);
 
-  window.addEventListener("cartUpdated", handleCartUpdate);
-  return () => window.removeEventListener("cartUpdated", handleCartUpdate);
-}, [cartId]);
+  useEffect(() => {
+    function handleCartUpdate() {
+      if (cartId) {
+        updateCartQuantity(cartId);
+      }
+    }
+    window.addEventListener("cartUpdated", handleCartUpdate);
+    return () => window.removeEventListener("cartUpdated", handleCartUpdate);
+  }, [cartId]);
 
-  // Creates a new cart and saves ID + checkout URL to localStorage
-async function InitCart() {
-  if (!cartId) {
-    const cart = await createCart();
-    const id = cart.id;
-    const url = cart.checkoutUrl;
-
-    // Persist in localStorage
-    localStorage.setItem("shopify_cart_id", id);
-    localStorage.setItem("shopify_checkout_url", url);
-
-    setCartId(id);
-    setCheckoutUrl(url);
-    updateCartQuantity(id);
-  }
-}
-  // Updates cart count by fetching latest totalQuantity
   async function updateCartQuantity(id) {
-    const quantity = await fetchCartQuantity(id);
-    setCartCount(quantity);
-  }
-
-  // Redirects user to Shopify checkout page.
-  function handleCheckout() {
-    if (checkOutUrl) {
-      window.top.location.href = checkOutUrl;
+    try {
+      const quantity = await fetchCartQuantity(id);
+      setCartCount(quantity);
+    } catch (err) {
+      console.error("Update cart quantity error:", err);
     }
   }
 
-  // Clears local cart info and creates a fresh empty cart.
+  async function handleCheckout() {
+    try {
+      if (cartId && cartItems && cartItems.length) {
+        await addItemsToCart(cartId, cartItems);
+        await updateCartQuantity(cartId);
+        window.top.location.href = checkOutUrl;
+      } else if (checkOutUrl) {
+        window.top.location.href = checkOutUrl;
+      }
+    } catch (err) {
+      console.error("Checkout error:", err);
+    }
+  }
+
   async function clearLocal() {
-    localStorage.removeItem("shopify_cart_id");
-    localStorage.removeItem("shopify_checkout_url");
-
-    const cart = await createCart();
-    const id = cart.id;
-    const url = cart.checkoutUrl;
-
-    localStorage.setItem("shopify_cart_id", id);
-    localStorage.setItem("shopify_checkout_url", url);
-
-    setCartId(id);
-    setCheckoutUrl(url);
-    updateCartQuantity(id);
+    try {
+      localStorage.removeItem("shopify_cart_id");
+      localStorage.removeItem("shopify_checkout_url");
+      const cart = await createCart();
+      const id = cart.id;
+      const url = cart.checkoutUrl;
+      localStorage.setItem("shopify_cart_id", id);
+      localStorage.setItem("shopify_checkout_url", url);
+      setCartId(id);
+      setCheckoutUrl(url);
+      await updateCartQuantity(id);
+    } catch (err) {
+      console.error("Clear local error:", err);
+    }
   }
 
   return (
     <div>
       <div className="flex gap-4 items-center">
         <div className="relative">
-          {/* Checkout button with cart badge */}
           <button
             onClick={handleCheckout}
             className="flex-1 flex items-center justify-center gap-2 whitespace-nowrap rounded-full text-base ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 h-12 px-4 bg-red-400 text-black hover:bg-red-500 font-semibold shadow-sm"
           >
             Checkout
           </button>
-
-          {/* Badge showing cart count */}
           {cartCount > 0 && (
             <span className="absolute -top-2 -right-2 bg-sky-400 text-white rounded-full w-6 h-6 flex items-center justify-center text-sm font-bold">
               {cartCount}
             </span>
           )}
         </div>
-
         <div>
           <button
             onClick={clearLocal}
@@ -197,7 +183,6 @@ async function InitCart() {
           </button>
         </div>
       </div>
-      {/*<p>{checkOutUrl}</p>*/}
     </div>
   );
 }
