@@ -4,79 +4,86 @@ import { ImageItem } from "./Image";
 
 // The DesignArea component represents the editable canvas where text and images can be placed.
 // It uses forwardRef so the parent(canvas.jsx) can directly call functions.
-const DesignArea = forwardRef(({ coords, onTextsChange, onImagesChange, onSelectionChange }, ref) => {
+const DesignArea = forwardRef(({ coords, texts: externalTexts = [], images: externalImages = [], onTextsChange, onImagesChange, onSelectionChange }, ref) => {
   const { x, y, width, height } = coords;
 
   //-----States----
-  const [texts, setTexts] = useState([]); // Text Objects
-  const [images, setImages] = useState([]); // Image Objects
+  const [texts, setTexts] = useState(externalTexts); // Text Objects
+  const [images, setImages] = useState(externalImages); // Image Objects
   const [selectedImageId, setSelectedImageId] = useState(null); // Selected Image object
   const [selectedTextId, setSelectedTextId] = useState(null); //Selected Text object
 
-  // Notify parent when texts change
+  // When parent sends new texts/images, update local state
   useEffect(() => {
-    if (onTextsChange) {
-      onTextsChange(texts);
-    }
-  }, [texts, onTextsChange]);
+    setTexts(prev => {
+      const changed = JSON.stringify(prev) !== JSON.stringify(externalTexts);
+      return changed ? externalTexts : prev;
+    });
+  }, [externalTexts]);
 
-  // Notify parent when images change
   useEffect(() => {
-    if (onImagesChange) {
-      onImagesChange(images);
-    }
-  }, [images, onImagesChange]);
+    setImages(prev => {
+      const changed = JSON.stringify(prev) !== JSON.stringify(externalImages);
+      return changed ? externalImages : prev;
+    });
+  }, [externalImages]);
 
-// Update the content of a text item
+  // Update the content of a text item
   const updateText = (id, newText) => {
-    setTexts((items) =>
-      items.map((item) =>
+    setTexts(items => {
+      const updated = items.map(item =>
         item.id === id ? { ...item, text: newText } : item
-      )
-    );
+      );
+      if (onTextsChange) onTextsChange(updated);
+      return updated;
+    });
   };
 
-// Update position of a text item while clamping to canvas boundaries
-const updatePosition = (id, pos) => {
-  setTexts((items) =>
-    items.map((item) => {
-      if (item.id !== id) return item;
+  // Update position of a text item while clamping to canvas boundaries
+  const updatePosition = (id, pos) => {
+    setTexts(items => {
+      const updated = items.map(item => {
+        if (item.id !== id) return item;
+        const clampedX = Math.max(0, Math.min(pos.x, coords.width - (item.width || 0)));
+        const clampedY = Math.max(0, Math.min(pos.y, coords.height - (item.height || 0)));
+        return { ...item, x: clampedX, y: clampedY };
+      });
+      if (onTextsChange) onTextsChange(updated);
+      return updated;
+    });
+  };
 
-      // Saves this text items position and ensures the position is within the boundary.
-      const clampedX = Math.max(0, Math.min(pos.x, coords.width - (item.width || 0)));
-      const clampedY = Math.max(0, Math.min(pos.y, coords.height - (item.height || 0)));
-
-      return { ...item, x: clampedX, y: clampedY };
-    })
-  );
-};
-
-  // Update multiple style properties (e.g., font, size, color) of a text item
+    // Update multiple style properties (e.g., font, size, color) of a text item
   const updateTextStyle = (id, style) => {
-    //console.log('DesignArea updateTextStyle called:', id, style); //DEBUG
-    setTexts((items) =>
-      items.map((item) =>
+    setTexts(items => {
+      const updated = items.map(item =>
         item.id === id ? { ...item, ...style } : item
-      )
-    );
+      );
+      if (onTextsChange) onTextsChange(updated);
+      return updated;
+    });
   };
 
-  // Update rotation of a text item
+    // Update rotation of a text item
   const updateTextRotation = (id, rotation) => {
-    setTexts((items) =>
-      items.map((item) =>
+    setTexts(items => {
+      const updated = items.map(item =>
         item.id === id ? { ...item, rotation } : item
-      )
-    );
+      );
+      if (onTextsChange) onTextsChange(updated);
+      return updated;
+    });
   };
 
-  // Finish editing mode for a text item
+    // Finish editing mode for a text item
   const finishEditing = (id) => {
-    setTexts((items) =>
-      items.map((item) =>
+    setTexts(items => {
+      const updated = items.map(item =>
         item.id === id ? { ...item, isEditing: false } : item
-      )
-    );
+      );
+      if (onTextsChange) onTextsChange(updated);
+      return updated;
+    });
   };
 
   // Deselect image when text is clicked
@@ -96,25 +103,29 @@ const updatePosition = (id, pos) => {
   };
 
   
-  // Add a new text item in the center
+    // Add a new text item in the center
   const addText = () => {
-    setTexts((prev) => [
-      ...prev,
-      {
-        id: Date.now(),  // unique id
-        x: coords.width/2, 
-        y: coords.height/2, 
-        text: "This is a new text item",
-        isEditing: true, // starts in edit mode
-        visible: true, // visible by default
-        rotation: 0, // default rotation
-        textAlign: 'left', // default alignment
-        color: '#000000', // Default to black
-        isCurved: false, // Default is not curved
-        curveType: 'Arch Up', // Default curve type
-        curveIntensity: 0 // Default curve intensity
-      },
-    ]);
+    setTexts(prev => {
+      const updated = [
+        ...prev,
+        {
+          id: Date.now(),
+          x: coords.width / 2,
+          y: coords.height / 2,
+          text: "This is a new text item",
+          isEditing: true,
+          visible: true,
+          rotation: 0,
+          textAlign: "left",
+          color: "#000000",
+          isCurved: false,
+          curveType: "Arch Up",
+          curveIntensity: 0
+        }
+      ];
+      if (onTextsChange) onTextsChange(updated);
+      return updated;
+    });
   };
 
   
@@ -129,57 +140,68 @@ const updatePosition = (id, pos) => {
 
   // Delete a text item
   const deleteText = (id) => {
-    setTexts((items) => items.filter((item) => item.id !== id));
+    setTexts(items => {
+      const updated = items.filter(item => item.id !== id);
+      if (onTextsChange) onTextsChange(updated);
+      return updated;
+    });
   };
 
   // Add a new image
   const addImage = (imageData) => {
-    setImages((prev) => [...prev, imageData]);
+    setImages(prev => {
+      const updated = [...prev, imageData];
+      if (onImagesChange) onImagesChange(updated);
+      return updated;
+    });
   };
 
     // Update image position while clamping to canvas boundaries
   const updateImagePosition = (id, newX, newY) => {
+    function clamp(value, min, max) {
+      return Math.min(Math.max(value, min), max);
+    }
 
-      function clamp(value, min, max) {
-        return Math.min(Math.max(value, min), max);
-      }
-
-
-    setImages((items) =>
-    items.map((item) => {
-      if (item.id !== id) return item;
-
-      // Saves this text items position and ensures the position is within the boundary.
+    setImages(items => {
+      const updated = items.map(item => {
+        if (item.id !== id) return item;
         const clampedX = clamp(newX, -item.width / 2, coords.width - item.width / 2);
         const clampedY = clamp(newY, -item.height / 2, coords.height - item.height / 2);
-
-      return { ...item, x: clampedX, y: clampedY };
-    })
-    );
+        return { ...item, x: clampedX, y: clampedY };
+      });
+      if (onImagesChange) onImagesChange(updated);
+      return updated;
+    });
   };
 
   // Update image size
   const updateImageSize = (id, newWidth, newHeight, newX, newY) => {
-    setImages((items) =>
-      items.map((item) =>
-        item.id === id ? { 
-          ...item, 
-          width: newWidth, 
-          height: newHeight,
-          x: newX !== undefined ? newX : item.x,
-          y: newY !== undefined ? newY : item.y
-        } : item
-      )
-    );
+    setImages(items => {
+      const updated = items.map(item =>
+        item.id === id
+          ? {
+              ...item,
+              width: newWidth,
+              height: newHeight,
+              x: newX !== undefined ? newX : item.x,
+              y: newY !== undefined ? newY : item.y
+            }
+          : item
+      );
+      if (onImagesChange) onImagesChange(updated);
+      return updated;
+    });
   };
 
   // Update image rotation
   const updateImageRotation = (id, newRotation) => {
-    setImages((items) =>
-      items.map((item) =>
+    setImages(items => {
+      const updated = items.map(item =>
         item.id === id ? { ...item, rotation: newRotation } : item
-      )
-    );
+      );
+      if (onImagesChange) onImagesChange(updated);
+      return updated;
+    });
   };
 
   // Handle clicking on an image
@@ -213,9 +235,13 @@ const updatePosition = (id, pos) => {
     );
   };
 
-  // Delete an image
+    // Delete an image
   const deleteImage = (id) => {
-    setImages((items) => items.filter((item) => item.id !== id));
+    setImages(items => {
+      const updated = items.filter(item => item.id !== id);
+      if (onImagesChange) onImagesChange(updated);
+      return updated;
+    });
   };
 
 
@@ -259,7 +285,7 @@ const updatePosition = (id, pos) => {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg" 
-      xmlns:xlink="http://www.w3.org/1999/xlink"
+      xmlnsXlink="http://www.w3.org/1999/xlink"
       ref={svgRef}
       id="design-svg"
       left= {x}

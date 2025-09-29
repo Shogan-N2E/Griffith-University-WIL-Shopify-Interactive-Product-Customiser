@@ -46,6 +46,7 @@ model Angle {
   id              Int                 @id @default(autoincrement())
   product         CustomisableProduct @relation(fields: [customProductId], references: [id], onDelete: Cascade)
   customProductId Int                 // FK to CustomisableProduct.id
+  viewName        String?
   imageUrl        String
   designAreas     DesignArea[]
   createdAt       DateTime @default(now())

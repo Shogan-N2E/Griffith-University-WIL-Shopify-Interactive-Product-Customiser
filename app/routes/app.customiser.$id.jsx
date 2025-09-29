@@ -102,11 +102,15 @@ export default function Customiser() {
   const [selectedLayerId, setSelectedLayerId] = useState(null); // Active layer.
   const [imageDims, setImageDims] = useState({ width: 0, height: 0 }); // Product image dimensions.
   const [variant, setVariant] = useState(prismaData?.variantId || TempVariantID); // Product variant ID.
-  const [views, setViews] = useState(["Front"]); // Angles
-  const [angleImages, setAngleImages] = useState(["tshirt.png"]); // Angle's image urls.
+  const [angles, setAngles] = useState(prismaData?.angles || []);
+  const [views, setViews] = useState([]); // view labels (from prisma angle.viewName)
+  const [angleImages, setAngleImages] = useState([]); // angle image urls
+  const [selectedAngleIndex, setSelectedAngleIndex] = useState(0); // index of selected angle
+  const [selectedAngle, setSelectedAngle] = useState(null); // currently selected angle payload
+  const [angleDesigns, setAngleDesigns] = useState({});
   const [canvasTexts, setCanvasTexts] = useState([]); // Text Objects
   const [canvasImages, setCanvasImages] = useState([]); //Image Objects
-  const [selectedAngle, setSelectedAngle] = useState({view: "", image: ""});
+ 
   //Product data
   const [product, setProduct] = useState({
     name: "Cant find product",
@@ -151,29 +155,72 @@ export default function Customiser() {
     loadProduct();
   }, [prismaData?.productId, variant]);
 
+// Initialize angles / views / images and default selection when prismaData arrives
 useEffect(() => {
-  if (!prismaData) return;
+  if (!prismaData || !Array.isArray(prismaData.angles)) return;
 
-  // Map angle.imageUrl values to array
-  const urls = prismaData.angles?.map(angle => angle.imageUrl) || [];
+  // store raw angle objects too (so we can look up designAreas etc)
+  setAngles(prismaData.angles);
 
-  // Set angle images state
+  // images
+  const urls = prismaData.angles.map(a => a.imageUrl || null);
   setAngleImages(urls);
 
-  // DEBUG: change to prisma, Give each angle a view label 
-  const viewLabels = prismaData.angles.map((_, i) => `View ${i + 1}`);
+  // views (use viewName from prisma if available)
+  const viewLabels = prismaData.angles.map((a, i) => (a.viewName ? a.viewName : `View ${i + 1}`));
   setViews(viewLabels);
 
-  // Optional: also set a default selected angle
+  // default to first angle if present
   if (prismaData.angles.length > 0) {
     const first = prismaData.angles[0];
+    setSelectedAngleIndex(0);
     setSelectedAngle({
       view: viewLabels[0],
       image: first.imageUrl,
-      designArea: first.designAreas?.[0] || null,
+      designArea: first.designAreas?.[0],
     });
+  } else {
+    setSelectedAngleIndex(-1);
+    setSelectedAngle(null);
   }
 }, [prismaData]);
+
+// Keep selectedAngle in sync if selectedAngleIndex changes
+useEffect(() => {
+  if (!angles || angles.length === 0) return;
+  const idx = Math.max(0, Math.min(selectedAngleIndex, angles.length - 1));
+  const angle = angles[idx];
+  if (!angle) return;
+  setSelectedAngle({
+    view: views[idx] ?? (angle.viewName || `View ${idx + 1}`),
+    image: angle.imageUrl,
+    designArea: angle.designAreas?.[0] || null,
+  });
+}, [selectedAngleIndex, angles, views]);
+
+useEffect(() => {
+  // Load stored designs if available
+  const saved = angleDesigns[selectedAngleIndex];
+  if (saved) {
+    setCanvasTexts(saved.texts || []);
+    setCanvasImages(saved.images || []);
+  } else {
+    setCanvasTexts([]);
+    setCanvasImages([]);
+  }
+}, [selectedAngleIndex]);
+
+useEffect(() => {
+  if (selectedAngleIndex == null) return;
+  setAngleDesigns(prev => ({
+    ...prev,
+    [selectedAngleIndex]: {
+      texts: [...canvasTexts],
+      images: [...canvasImages],
+    }
+  }));
+}, [canvasTexts, canvasImages, selectedAngleIndex]);
+
 
 // Update canvas dimensions on window resize
   useEffect(() => {
@@ -243,16 +290,21 @@ useEffect(() => {
     }
   };
 
-  function handleSelectAngle(index) {
-  const angle = prismaData.angles[index];
-  if (!angle) return;
+function handleSelectAngle(index) {
+  if (!angles || !angles[index]) return;
 
-  setSelectedAngle({
-    view: views[index],
-    image: angle.imageUrl,
-    designArea: angle.designAreas?.[0] || null,
-  });
-  }
+  // Save current designs for current angle
+  setAngleDesigns(prev => ({
+    ...prev,
+    [selectedAngleIndex]: {
+      texts: [...canvasTexts],
+      images: [...canvasImages],
+    }
+  }));
+
+  // Switch to new angle
+  setSelectedAngleIndex(index);
+}
 
   return (
     <>
@@ -291,12 +343,16 @@ useEffect(() => {
                   setCanvasTexts={setCanvasTexts}
                   setCanvasImages={setCanvasImages}
                   selectedAngle={selectedAngle}
+                  canvasTexts={canvasTexts}
+                  canvasImages={canvasImages}
                 />
 
                 {/* Right of canvas: angle selector */}
-              <AngleSelector
-                views= {views}
-                images= {angleImages}
+                <AngleSelector
+                  views={views}
+                  images={angleImages}
+                  selectedIndex={selectedAngleIndex}
+                  onSelect={handleSelectAngle}
                 />
  
               </div>
