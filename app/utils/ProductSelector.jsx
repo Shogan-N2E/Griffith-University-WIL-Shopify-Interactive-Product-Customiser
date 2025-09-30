@@ -83,7 +83,7 @@ export default function ProductSelector({ onSelect }) {
     
     // If user selected at least one product
     if (selected && selected.length > 0) {
-      const { id, title, variants, images: initialImagesList, handle } = selected[0];
+      const { id, title, variants, images, handle } = selected[0];
 
       const selectedVariant = variants?.[0];
 
@@ -91,7 +91,7 @@ export default function ProductSelector({ onSelect }) {
 
       let allImages = [];
       try {
-        allImages = await fetchImages(id); // <-- await here
+        allImages = await fetchImages(id);
       } catch (err) {
         console.error("Failed to fetch all images", err);
       }

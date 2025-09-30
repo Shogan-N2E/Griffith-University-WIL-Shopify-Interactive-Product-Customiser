@@ -12,6 +12,14 @@ import InformationSidebar from "../components/InformationSidebar";
 import LayerPanel from "../components/LayerPanel";
 import CenterCanvas from "../components/CanvasDisplay";
 
+// Toolbar action helpers
+import { handleToolbarZoom } from "../components/ToolbarActions/ToolbarZoom";
+import { handleToolbarDelete } from "../components/ToolbarActions/ToolbarDelete";
+import { handleToolbarRevert } from "../components/ToolbarActions/ToolbarRevert";
+import { handleToolbarCopy } from "../components/ToolbarActions/ToolbarCopy";
+import { handleToolbarFlipHorizontal } from "../components/ToolbarActions/ToolbarFlipHorizontal";
+import { handleToolbarFlipVertical } from "../components/ToolbarActions/ToolbarFlipVertical";
+
 // Loader fetches product metadata from Prisma database by ID
 export async function loader({params}) {
   const prismaData = await getProductById(Number(params.id));
@@ -62,28 +70,10 @@ async function fetchProduct(productId) {
 
   try {
     const response = await StorefrontFetch(query, { id: productId });
-
-    // Check if fetch failed or returned no data
-    if (!response) {
-      throw new Error("No response from StorefrontFetch");
-    }
-
-    // GraphQL might return an `errors` array
-    if (response.errors) {
-      console.error("GraphQL Errors:", response.errors);
-      throw new Error(response.errors.map(e => e.message).join(", "));
-    }
-
-    // Check for userErrors from Shopify mutation
-    const userErrors = response.data?.cartLinesAdd?.userErrors;
-    if (userErrors && userErrors.length > 0) {
-      console.error("Shopify User Errors:", userErrors);
-      throw new Error(userErrors.map(e => e.message).join(", "));
-    }
-
-    // Return full product node from Shopify
+    if (!response) throw new Error("No response from StorefrontFetch");
+    if (response.errors) throw new Error(response.errors.map(e => e.message).join(", "));
+    // Note: we ignore any cart* userErrors in this query (none expected for a query)
     return response.data.node;
-
   } catch (error) {
     console.error("Fetch products failed:", error);
     throw error;
@@ -96,20 +86,31 @@ const TempVariantID = "gid://shopify/ProductVariant/51406928806119";
 export default function Customiser() {
   const { prismaData } = useLoaderData();
 
-
   //-----States-----
   const [showLayerPanel, setShowLayerPanel] = useState(false); // Layer panel toggle.
   const [selectedLayerId, setSelectedLayerId] = useState(null); // Active layer.
   const [imageDims, setImageDims] = useState({ width: 0, height: 0 }); // Product image dimensions.
   const [variant, setVariant] = useState(prismaData?.variantId || TempVariantID); // Product variant ID.
+  const [canvasTexts, setCanvasTexts] = useState([]); // Text Objects
+  const [canvasImages, setCanvasImages] = useState([]); //Image Objects
+
+  //Angle/View States
   const [angles, setAngles] = useState(prismaData?.angles || []);
   const [views, setViews] = useState([]); // view labels (from prisma angle.viewName)
   const [angleImages, setAngleImages] = useState([]); // angle image urls
   const [selectedAngleIndex, setSelectedAngleIndex] = useState(0); // index of selected angle
   const [selectedAngle, setSelectedAngle] = useState(null); // currently selected angle payload
   const [angleDesigns, setAngleDesigns] = useState({});
-  const [canvasTexts, setCanvasTexts] = useState([]); // Text Objects
-  const [canvasImages, setCanvasImages] = useState([]); //Image Objects
+
+
+  //Toolbar States
+  const [zoom, setZoom] = useState(1);
+  const [initialTexts, setInitialTexts] = useState([]);
+  const [initialImages, setInitialImages] = useState([]);
+  const [undoStack, setUndoStack] = useState([]);
+  const [redoStack, setRedoStack] = useState([]);
+  const isRestoringRef = useRef(false);
+  const lastSnapshotRef = useRef(null);
  
   //Product data
   const [product, setProduct] = useState({
@@ -122,6 +123,7 @@ export default function Customiser() {
   // Refs
   const imgRef = useRef(null); //reference of the image dimensions
   const designAreaRef = useRef(null); //reference for the designarea
+  const debounceRef = useRef(null);
 
   /*
   * Pulls data of the product and stores it 
@@ -179,61 +181,212 @@ useEffect(() => {
       image: first.imageUrl,
       designArea: first.designAreas?.[0],
     });
-  } else {
-    setSelectedAngleIndex(-1);
-    setSelectedAngle(null);
-  }
-}, [prismaData]);
-
-// Keep selectedAngle in sync if selectedAngleIndex changes
-useEffect(() => {
-  if (!angles || angles.length === 0) return;
-  const idx = Math.max(0, Math.min(selectedAngleIndex, angles.length - 1));
-  const angle = angles[idx];
-  if (!angle) return;
-  setSelectedAngle({
-    view: views[idx] ?? (angle.viewName || `View ${idx + 1}`),
-    image: angle.imageUrl,
-    designArea: angle.designAreas?.[0] || null,
-  });
-}, [selectedAngleIndex, angles, views]);
-
-useEffect(() => {
-  // Load stored designs if available
-  const saved = angleDesigns[selectedAngleIndex];
-  if (saved) {
-    setCanvasTexts(saved.texts || []);
-    setCanvasImages(saved.images || []);
-  } else {
-    setCanvasTexts([]);
-    setCanvasImages([]);
-  }
-}, [selectedAngleIndex]);
-
-useEffect(() => {
-  if (selectedAngleIndex == null) return;
-  setAngleDesigns(prev => ({
-    ...prev,
-    [selectedAngleIndex]: {
-      texts: [...canvasTexts],
-      images: [...canvasImages],
+    } else {
+      setSelectedAngleIndex(-1);
+      setSelectedAngle(null);
     }
-  }));
-}, [canvasTexts, canvasImages, selectedAngleIndex]);
+  }, [prismaData]);
 
-
-// Update canvas dimensions on window resize
+  // Keep selectedAngle in sync if selectedAngleIndex changes
   useEffect(() => {
-  const handleResize = () => {
-    if (imgRef.current) {
-      const rect = imgRef.current.getBoundingClientRect();
-      setImageDims({ width: rect.width, height: rect.height });
+    if (!angles || angles.length === 0) return;
+    const idx = Math.max(0, Math.min(selectedAngleIndex, angles.length - 1));
+    const angle = angles[idx];
+    if (!angle) return;
+    setSelectedAngle({
+      view: views[idx] ?? (angle.viewName || `View ${idx + 1}`),
+      image: angle.imageUrl,
+      designArea: angle.designAreas?.[0] || null,
+    });
+  }, [selectedAngleIndex, angles, views]);
+
+  useEffect(() => {
+    // Load stored designs if available
+    const saved = angleDesigns[selectedAngleIndex];
+    if (saved) {
+      setCanvasTexts(saved.texts || []);
+      setCanvasImages(saved.images || []);
+    } else {
+      setCanvasTexts([]);
+      setCanvasImages([]);
     }
-  };
-  window.addEventListener("resize", handleResize);
-  return () => window.removeEventListener("resize", handleResize);
+  }, [selectedAngleIndex]);
+
+  useEffect(() => {
+    if (selectedAngleIndex == null) return;
+    setAngleDesigns(prev => ({
+      ...prev,
+      [selectedAngleIndex]: {
+        texts: [...canvasTexts],
+        images: [...canvasImages],
+      }
+    }));
+  }, [canvasTexts, canvasImages, selectedAngleIndex]);
+
+
+  // Update canvas dimensions on window resize
+  useEffect(() => {
+    const handleResize = () => {
+      const img = imgRef.current;
+      if (!img) return;
+      const width = img.clientWidth;
+      const height = img.clientHeight;
+      if (width && height) setImageDims({ width, height });
+    };
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
   }, []);
 
+  // Debounced snapshot on any canvas change (skips while restoring)
+  useEffect(() => {
+    if (isRestoringRef.current) return;
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      pushSnapshot({ texts: canvasTexts, images: canvasImages });
+    }, 250); // adjust as needed
+    return () => clearTimeout(debounceRef.current);
+  }, [canvasTexts, canvasImages]);
+
+  // Snapshot - helpers
+  const pushSnapshot = (snapshot) => {
+    try {
+      const normalized = {
+        texts: Array.isArray(snapshot.texts)
+          ? snapshot.texts.map(t => ({ ...t }))
+          : [],
+        images: Array.isArray(snapshot.images)
+          ? snapshot.images.map(i => ({ ...i }))
+          : [],
+      };
+      const s = JSON.stringify(normalized);
+      if (lastSnapshotRef.current === s) return;
+      lastSnapshotRef.current = s;
+
+      setUndoStack(prev => {
+        const next = [...prev, normalized];
+        if (next.length > 50) next.shift();
+        return next;
+      });
+      setRedoStack([]);
+    } catch (e) {
+      console.error("Failed to push snapshot", e);
+    }
+  };
+
+  // first-time initial snapshot (when the user actually has content)
+  useEffect(() => {
+    if (
+      (canvasTexts.length > 0 || canvasImages.length > 0) &&
+      initialTexts.length === 0 &&
+      initialImages.length === 0 &&
+      undoStack.length === 0
+    ) {
+      const textsCopy = canvasTexts.map(t => ({ ...t }));
+      const imagesCopy = canvasImages.map(i => ({ ...i }));
+      setInitialTexts(textsCopy);
+      setInitialImages(imagesCopy);
+      setUndoStack([{ texts: textsCopy, images: imagesCopy }]);
+      lastSnapshotRef.current = JSON.stringify({
+        texts: textsCopy,
+        images: imagesCopy,
+      });
+    }
+  }, [canvasTexts, canvasImages, initialTexts.length, initialImages.length, undoStack.length]);
+
+  // wrappers to ensure toolbar actions push snapshots
+  const setCanvasTextsWithComplete = (updater) => {
+    setCanvasTexts(prev => {
+      const next = typeof updater === "function" ? updater(prev) : updater;
+      if (initialTexts.length === 0 && next.length > 0) {
+        setInitialTexts(next.map(t => ({ ...t })));
+      }
+      if (!isRestoringRef.current) {
+        setTimeout(() => pushSnapshot({ texts: next, images: canvasImages }), 0);
+      }
+      return next;
+    });
+  };
+
+  const setCanvasImagesWithComplete = (updater) => {
+    setCanvasImages(prev => {
+      const next = typeof updater === "function" ? updater(prev) : updater;
+      if (initialImages.length === 0 && next.length > 0) {
+        setInitialImages(next.map(i => ({ ...i })));
+      }
+      if (!isRestoringRef.current) {
+        setTimeout(() => pushSnapshot({ texts: canvasTexts, images: next }), 0);
+      }
+      return next;
+    });
+  };
+
+  // Capture first-seen initial states for texts
+useEffect(() => {
+  if (canvasTexts.length === 0) return;
+  setInitialTexts(prev => {
+    const have = new Set(prev.map(t => String(t.id)));
+    const additions = canvasTexts
+      .filter(t => !have.has(String(t.id)))
+      .map(t => ({ ...t }));
+    return additions.length ? [...prev, ...additions] : prev;
+  });
+}, [canvasTexts]);
+
+// Capture first-seen initial states for images
+useEffect(() => {
+  if (canvasImages.length === 0) return;
+  setInitialImages(prev => {
+    const have = new Set(prev.map(i => String(i.id)));
+    const additions = canvasImages
+      .filter(i => !have.has(String(i.id)))
+      .map(i => ({ ...i }));
+    return additions.length ? [...prev, ...additions] : prev;
+  });
+}, [canvasImages]);
+
+
+// undo / redo — restore by updating parent arrays (DesignArea syncs from props)
+  const undo = () => {
+    if (undoStack.length === 0 || !designAreaRef.current?.replaceState) return;
+    const prevSnapshot = undoStack[undoStack.length - 1];
+    setUndoStack(prev => prev.slice(0, -1));
+
+    const current = {
+      texts: canvasTexts.map(t => ({ ...t })),
+      images: canvasImages.map(i => ({ ...i })),
+    };
+    setRedoStack(prev => [...prev, current]);
+
+    isRestoringRef.current = true;
+    designAreaRef.current.replaceState(prevSnapshot);
+    setCanvasTexts(prevSnapshot.texts || []);
+    setCanvasImages(prevSnapshot.images || []);
+    lastSnapshotRef.current = JSON.stringify(prevSnapshot);
+    setTimeout(() => {
+      isRestoringRef.current = false;
+    }, 0);
+  };
+
+  const redo = () => {
+    if (redoStack.length === 0 || !designAreaRef.current?.replaceState) return;
+    const nextSnapshot = redoStack[redoStack.length - 1];
+    setRedoStack(prev => prev.slice(0, -1));
+
+    const current = {
+      texts: canvasTexts.map(t => ({ ...t })),
+      images: canvasImages.map(i => ({ ...i })),
+    };
+    setUndoStack(prev => [...prev, current]);
+
+    isRestoringRef.current = true;
+    designAreaRef.current.replaceState(nextSnapshot);
+    setCanvasTexts(nextSnapshot.texts || []);
+    setCanvasImages(nextSnapshot.images || []);
+    lastSnapshotRef.current = JSON.stringify(nextSnapshot);
+    setTimeout(() => {
+      isRestoringRef.current = false;
+    }, 0);
+  };
 
   // Build a list of layers for LayerPanel from canvas state
   const displayLayers = (() => {
@@ -306,6 +459,82 @@ function handleSelectAngle(index) {
   setSelectedAngleIndex(index);
 }
 
+  // Toolbar Handlers
+  const onRevert = () =>
+    handleToolbarRevert({
+      selectedLayerId,
+      designAreaRef,
+      setCanvasTexts: setCanvasTextsWithComplete,
+      setCanvasImages: setCanvasImagesWithComplete,
+      initialTexts,
+      initialImages,
+    });
+
+  const onUndo = () => undo();
+  const onRedo = () => redo();
+
+  const onZoomIn = () =>
+    handleToolbarZoom({ designAreaRef, zoom, setZoom, delta: 1 });
+  const onZoomOut = () =>
+    handleToolbarZoom({ designAreaRef, zoom, setZoom, delta: -1 });
+
+  const onDelete = () =>
+    handleToolbarDelete({
+      selectedLayerId,
+      designAreaRef,
+      setCanvasTexts: setCanvasTextsWithComplete,
+      setCanvasImages: setCanvasImagesWithComplete,
+      setSelectedLayerId,
+      canvasTexts,
+      canvasImages,
+    });
+
+  const onBringForward = () => {
+    if (!selectedLayerId) return;
+    const [type, idPart] = selectedLayerId.split("-");
+    const originalId = parseInt(idPart, 10);
+    if (designAreaRef.current?.bringToFront) {
+      designAreaRef.current.bringToFront(originalId, type);
+    }
+  };
+
+  const onSendBackward = () => {
+    if (!selectedLayerId) return;
+    const [type, idPart] = selectedLayerId.split("-");
+    const originalId = parseInt(idPart, 10);
+    if (designAreaRef.current?.sendToBack) {
+      designAreaRef.current.sendToBack(originalId, type);
+    }
+  };
+
+  const onFlipHorizontal = () =>
+    handleToolbarFlipHorizontal({
+      selectedLayerId,
+      designAreaRef,
+      setCanvasTexts: setCanvasTextsWithComplete,
+      setCanvasImages: setCanvasImagesWithComplete,
+    });
+
+  const onFlipVertical = () =>
+    handleToolbarFlipVertical({
+      selectedLayerId,
+      designAreaRef,
+      setCanvasTexts: setCanvasTextsWithComplete,
+      setCanvasImages: setCanvasImagesWithComplete,
+    });
+
+  const onDuplicate = () =>
+    handleToolbarCopy({
+      selectedLayerId,
+      designAreaRef,
+      setCanvasTexts: setCanvasTextsWithComplete,
+      setCanvasImages: setCanvasImagesWithComplete,
+      setSelectedLayerId,
+      canvasTexts,
+      canvasImages,
+    });
+
+
   return (
     <>
       <div className="h-screen flex flex-col bg-white font-inter overflow-hidden">
@@ -317,9 +546,27 @@ function handleSelectAngle(index) {
           <div className="flex w-full h-full min-h-0 justify-between">
             {/* Left + Center + Toolbar cluster */}
             <div className="flex flex-col flex-1 min-w-0">
-              {/* Toolbar */}
-              <Toolbar /> 
+              
+              {/* Toolbar with props */}
+              <Toolbar
+                onRevert={onRevert}
+                onUndo={onUndo}
+                onRedo={onRedo}
+                onZoomIn={onZoomIn}
+                onZoomOut={onZoomOut}
+                onDelete={onDelete}
+                onBringForward={onBringForward}
+                onSendBackward={onSendBackward}
+                onFlipHorizontal={onFlipHorizontal}
+                onFlipVertical={onFlipVertical}
+                onDuplicate={onDuplicate}
+                disableUndo={undoStack.length === 0}
+                disableRedo={redoStack.length === 0}
+                disableLayerActions={!selectedLayerId}
+              /> 
+
               <div className="flex flex-1 min-h-0 h-0">
+
                 {/* Left Panel: Layer management */}
                 <LayerPanel
                   showLayerPanel={showLayerPanel}
@@ -345,6 +592,7 @@ function handleSelectAngle(index) {
                   selectedAngle={selectedAngle}
                   canvasTexts={canvasTexts}
                   canvasImages={canvasImages}
+                  zoom={zoom}
                 />
 
                 {/* Right of canvas: angle selector */}

@@ -8,6 +8,9 @@ import {
   AlignLeft,
   AlignCenter, 
   AlignRight,
+  ChevronDown,
+  Plus,
+  Minus
 } from 'lucide-react';
 
 // Import Google Fonts for selectable font options
@@ -51,7 +54,7 @@ export default function TextStyleSidebar({ selectedText, onChangeTextStyle, onGo
   const [fontSize, setFontSize] = useState(12);
   const [rotateAngle, setRotateAngle] = useState(0);
   const [curveIntensity, setCurveIntensity] = useState(0);
-  const [selectedCurveType, setSelectedCurveType] = useState('Arch Up');
+  const [selectedCurveType, setSelectedCurveType] = useState(null);
   
   // Font style toggle states
   const [isBold, setIsBold] = useState(false);
@@ -71,12 +74,19 @@ export default function TextStyleSidebar({ selectedText, onChangeTextStyle, onGo
       setSelectedFont(selectedText.font || 'Comic Neue');
       setFontSize(selectedText.fontSize || 18);
       setSelectedAlignment(selectedText.textAlign || 'left');
-      setRotateAngle(selectedText.rotation || 0); // Synchronize rotation value
+
+      // Normalize rotation to range [-180, 180]
+      const normalizeAngle = (angle) => {
+        let a = Number(angle) || 0;
+        a = ((a + 180) % 360 + 360) % 360 - 180;
+        return a;
+      };
+      setRotateAngle(normalizeAngle(selectedText.rotation || 0)); // Synchronize rotation value
 
       // Curved text state
       setIsCurvedTextEnabled(selectedText.isCurved || false);
       setCurveIntensity(selectedText.curveIntensity || 0);
-      setSelectedCurveType(selectedText.curveType || 'Arch Up');
+      setSelectedCurveType(selectedText.curveType ?? null);
 
       // Color handling (default to black)
       const newColor = selectedText.color || '#000000'; // Change default to black
@@ -166,7 +176,6 @@ export default function TextStyleSidebar({ selectedText, onChangeTextStyle, onGo
   // Update indicator positions when color changes
   const updateIndicatorPositions = (color) => {
     const { h, s, v } = hexToHsv(color);
-    // 색조는 절대 업데이트하지 않음 (오직 색조 슬라이더로만 변경)
     setColorPickerPosition({ x: s * 100, y: (1 - v) * 100 });
   };
   
@@ -303,12 +312,12 @@ export default function TextStyleSidebar({ selectedText, onChangeTextStyle, onGo
         </div>
       </div>
 
-      {/* Main Content */}
+      {/* Content */}
       <div className="flex-1 px-6 pb-6 overflow-y-auto space-y-12">
         
         {/* Font and Style Section */}
         <div className="space-y-6">
-          {/* Font Selector and Size Input*/}
+          {/* Font */}
           <div>
             <label className="block text-xl font-bold text-gray-900 mb-3">Font</label>
             <div className="flex gap-6">
@@ -317,16 +326,16 @@ export default function TextStyleSidebar({ selectedText, onChangeTextStyle, onGo
                   <button
                     onClick={() => setIsDropdownOpen(!isDropdownOpen)}
                     className="w-full px-4 py-2.5 border-2 border-black rounded-full focus:outline-none focus:border-gray-500 bg-white text-lg font-medium transition-all duration-200 hover:shadow-md text-left flex items-center justify-between"
-                  >{/* Selected font name */}
+                  >
                     <span style={{ fontFamily: selectedFont }}>{selectedFont}</span>
                     <span 
                       className="text-sm transition-transform duration-200"
                       style={{ color: '#f87171' }}
-                    >{/* Dropdown arrow indicator */}
+                    >
                       {isDropdownOpen ? '▲' : '▼'}
                     </span>
                   </button>
-                  {/* Dropdown options */}
+                  
                   {isDropdownOpen && (
                     <div className="absolute top-full left-0 right-0 mt-2 bg-white border-2 border-black rounded-2xl shadow-lg z-10 overflow-hidden">
                       <div className="overflow-y-auto" style={{ maxHeight: '312px' }}>
@@ -369,7 +378,6 @@ export default function TextStyleSidebar({ selectedText, onChangeTextStyle, onGo
                   )}
                 </div>
               </div>
-              {/* Font size input with increment/decrement controls */}
               <div className="relative">
                 <input 
                   type="number" 
@@ -385,9 +393,7 @@ export default function TextStyleSidebar({ selectedText, onChangeTextStyle, onGo
                   className="w-20 pl-4 pr-4 py-2.5 border-2 border-black rounded-full focus:outline-none focus:border-gray-500 text-center text-lg [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                   style={{ textAlign: 'center', paddingLeft: '16px', paddingRight: '16px' }}
                 />
-                {/* Size increment/decrement buttons */}
                 <div className="absolute right-2 top-1/2 transform -translate-y-1/2 flex flex-col">
-                {/* Increase size */}
                   <button 
                     onClick={() => {
                       const newSize = fontSize + 1;
@@ -402,7 +408,6 @@ export default function TextStyleSidebar({ selectedText, onChangeTextStyle, onGo
                   >
                     ▲
                   </button>
-                  {/* Decrease size */}
                   <button 
                     onClick={() => {
                       const newSize = Math.max(1, fontSize - 1);
@@ -424,9 +429,8 @@ export default function TextStyleSidebar({ selectedText, onChangeTextStyle, onGo
 
           {/* Style and Alignment Buttons */}
           <div className="flex gap-6">
-          {/* Text style toggles: Bold, Italic, Strikethrough, Underline */}
+          {/* Style Buttons */}
           <div className="flex-1 flex border-2 border-black rounded-full p-2">
-            {/* Bold toggle */}
             <button 
               className={`flex-1 relative py-2.5 rounded-full transition-all duration-200 flex items-center justify-center ${
                 isBold 
@@ -445,7 +449,6 @@ export default function TextStyleSidebar({ selectedText, onChangeTextStyle, onGo
               <Bold className="w-7 h-4" />
             </button>
             <div className="w-px bg-gray-300 mx-1"></div>
-            {/* Italic toggle */}
             <button 
               className={`flex-1 relative py-2.5 rounded-full transition-all duration-200 flex items-center justify-center ${
                 isItalic 
@@ -464,7 +467,6 @@ export default function TextStyleSidebar({ selectedText, onChangeTextStyle, onGo
               <Italic className="w-7 h-4" />
             </button>
             <div className="w-px bg-gray-300 mx-1"></div>
-            {/* Strikethrough toggle */}
             <button 
               className={`flex-1 relative py-2.5 rounded-full transition-all duration-200 flex items-center justify-center ${
                 isStrikethrough 
@@ -483,7 +485,6 @@ export default function TextStyleSidebar({ selectedText, onChangeTextStyle, onGo
               <Strikethrough className="w-7 h-4" />
             </button>
             <div className="w-px bg-gray-300 mx-1"></div>
-            {/* Underline toggle */}
             <button 
               className={`flex-1 relative py-2.5 rounded-full transition-all duration-200 flex items-center justify-center ${
                 isUnderline 
@@ -503,9 +504,8 @@ export default function TextStyleSidebar({ selectedText, onChangeTextStyle, onGo
             </button>
           </div>
 
-          {/* Text alignment: Left, Center, Right */}
+          {/* Alignment Buttons */}
           <div className="flex-1 flex border-2 border-black rounded-full p-2">
-            {/* Align left */}
             <button 
               className={`flex-1 relative py-2.5 rounded-full transition-all duration-200 flex items-center justify-center ${
                 selectedAlignment === 'left' 
@@ -523,7 +523,6 @@ export default function TextStyleSidebar({ selectedText, onChangeTextStyle, onGo
               <AlignLeft className="w-7 h-4" />
             </button>
             <div className="w-px bg-gray-300 mx-1"></div>
-            {/* Align center */}
             <button 
               className={`flex-1 relative py-2.5 rounded-full transition-all duration-200 flex items-center justify-center ${
                 selectedAlignment === 'center' 
@@ -541,7 +540,6 @@ export default function TextStyleSidebar({ selectedText, onChangeTextStyle, onGo
               <AlignCenter className="w-7 h-4" />
             </button>
             <div className="w-px bg-gray-300 mx-1"></div>
-            {/* Align right */}
             <button 
               className={`flex-1 relative py-2.5 rounded-full transition-all duration-200 flex items-center justify-center ${
                 selectedAlignment === 'right' 
@@ -565,7 +563,6 @@ export default function TextStyleSidebar({ selectedText, onChangeTextStyle, onGo
         {/* Text Color */}
         <div>
           <div className="flex items-center justify-between mb-3">
-            {/* Section label */}
             <h3 className="text-xl font-bold text-gray-900">TextColor</h3>
             
             {/* Recent Colors */}
@@ -616,7 +613,6 @@ export default function TextStyleSidebar({ selectedText, onChangeTextStyle, onGo
                    
                    handleColorChange(hexColor);
                  }}>
-                  
               {/* Selection indicator */}
               <div className="absolute w-4 h-4 border-2 border-white rounded-full shadow-lg pointer-events-none"
                    style={{
@@ -667,8 +663,8 @@ export default function TextStyleSidebar({ selectedText, onChangeTextStyle, onGo
               <div className="w-12 h-12 rounded-full border-2 border-gray-200 flex-shrink-0"
                    style={{ backgroundColor: selectedColor }}>
               </div>
-              
-              {/* Hex Input Container - 알약형 디자인 */}
+
+              {/* Hex Input Container - pill-shaped design */}
               <div className="flex items-center flex-1 border-2 border-black rounded-full px-4 py-2.5">
                 <span className="text-gray-500 font-mono text-lg mr-2">#</span>
                 <input
@@ -677,7 +673,7 @@ export default function TextStyleSidebar({ selectedText, onChangeTextStyle, onGo
                   onChange={(e) => {
                     // Filter input (allow only 0-9, a-f, A-F, max 6 characters)
                     let value = e.target.value.replace(/[^0-9a-fA-F]/g, '').slice(0, 6);
-                    setInputValue(value); // 입력 필드만 업데이트
+                    setInputValue(value); // Update input field only
                   }}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
@@ -692,7 +688,7 @@ export default function TextStyleSidebar({ selectedText, onChangeTextStyle, onGo
                         setInputValue(expandedValue);
                         handleColorChange(newColor);
                       }
-                      e.target.blur(); // 포커스 해제
+                      e.target.blur(); // Remove focus
                     }
                   }}
                   onBlur={(e) => {
@@ -716,14 +712,14 @@ export default function TextStyleSidebar({ selectedText, onChangeTextStyle, onGo
                   maxLength={6}
                 />
               </div>
-              
-              {/* Edit Icon - 스포이드 기능 */}
+
+              {/* Edit Icon - eyedropper */}
               <div 
                 className={`px-4 py-3.5 border-2 rounded-full flex items-center justify-center bg-white hover:bg-gray-50 transition-colors cursor-pointer ${
                   isEyeDropperActive ? 'bg-blue-100 border-blue-500' : 'border-black'
                 }`}
                 onClick={handleEyeDropper}
-                title="스포이드로 색상 선택"
+                title="Colour Picker"
               >
                 <svg 
                   className={`w-5 h-5 transition-colors ${
@@ -892,10 +888,13 @@ export default function TextStyleSidebar({ selectedText, onChangeTextStyle, onGo
               onClick={() => {
                 const newCurvedState = !isCurvedTextEnabled;
                 setIsCurvedTextEnabled(newCurvedState);
+                // When turning curved ON, clear the selected pill so nothing appears highlighted
+                const nextCurveType = newCurvedState ? null : selectedCurveType;
+                if (newCurvedState) setSelectedCurveType(null);
                 if (onChangeTextStyle) {
                   onChangeTextStyle({ 
                     isCurved: newCurvedState,
-                    curveType: selectedCurveType,
+                    curveType: nextCurveType,
                     curveIntensity: curveIntensity
                   });
                 }
