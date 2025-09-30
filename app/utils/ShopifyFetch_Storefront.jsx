@@ -33,3 +33,57 @@ export default async function StorefrontFetch(query, variables = {}) {
   // Parse and return JSON response from Shopify
   return response.json();
 }
+
+export async function fetchAddonVariantByTitle(title) {
+  const query = `
+    query addonByTitle($q: String!) {
+      products(first: 1, query: $q) {
+        edges {
+          node {
+            id
+            title
+            variants(first: 1) {
+              edges {
+                node {
+                  id
+                  title
+                  price { amount currencyCode }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  `;
+
+  const variables = { q: `title:'${title.replace(/'/g, "\\'")}'` };
+
+  try {
+    const res = await StorefrontFetch(query, variables);
+    const node = res?.data?.products?.edges?.[0]?.node;
+    const v = node?.variants?.edges?.[0]?.node;
+    if (!node || !v) return null;
+
+    return {
+      variantId: v.id,
+      price: parseFloat(v?.price?.amount ?? "0"),
+      productId: node.id,
+      title: node.title,
+    };
+  } catch (e) {
+    console.error("fetchAddonVariantByTitle failed:", e);
+    return null;
+  }
+}
+
+/**
+ * Convenience: fetch both add-ons.
+ */
+export async function fetchAddons() {
+  const [text, image] = await Promise.all([
+    fetchAddonVariantByTitle("ADD-ON: Text"),
+    fetchAddonVariantByTitle("ADD-ON: Image"),
+  ]);
+  return { text, image };
+}

@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useMemo } from "react";
 
 // Imports for data fetching, UI panels, and canvas components
 import StorefrontFetch from "../utils/ShopifyFetch_Storefront";
@@ -222,6 +222,49 @@ useEffect(() => {
       }
     }));
   }, [canvasTexts, canvasImages, selectedAngleIndex]);
+
+
+
+// helper to label views safely
+const labelForView = (views, idx) => views?.[idx] ?? `View ${Number(idx) + 1}`;
+
+// all texts across all angles
+const allTextItems = useMemo(() => {
+  const out = [];
+  Object.entries(angleDesigns || {}).forEach(([angleIdx, pack]) => {
+    const i = Number(angleIdx);
+    (pack?.texts ?? []).forEach(t => {
+      out.push({
+        ...t,
+        type: "text",
+        angleIndex: i,
+        view: labelForView(views, i),
+        displayId: `angle-${i}-text-${t.id}`, // stable global id if you need it
+        name: t.text || "Text",
+      });
+    });
+  });
+  return out;
+}, [angleDesigns, views]);
+
+// all images across all angles
+const allImageItems = useMemo(() => {
+  const out = [];
+  Object.entries(angleDesigns || {}).forEach(([angleIdx, pack]) => {
+    const i = Number(angleIdx);
+    (pack?.images ?? []).forEach(img => {
+      out.push({
+        ...img,
+        type: "image",
+        angleIndex: i,
+        view: labelForView(views, i),
+        displayId: `angle-${i}-image-${img.id}`,
+        name: "Image",
+      });
+    });
+  });
+  return out;
+}, [angleDesigns, views]);
 
 
   // Update canvas dimensions on window resize
@@ -631,6 +674,8 @@ function handleSelectAngle(index) {
                 product={product}
                 variant={variant}
                 displayLayers={displayLayers}
+                allTextItems={allTextItems}
+                allImageItems={allImageItems}
                 />
               )}
             </div>
