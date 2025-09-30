@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import {
   Page,
   BlockStack,
+  InlineStack,
   Layout,
   Card,
   Text,
@@ -10,6 +11,7 @@ import {
   EmptyState,
   Divider,
 } from "@shopify/polaris";
+import { XIcon } from "@shopify/polaris-icons";
 import { TitleBar } from "@shopify/app-bridge-react";
 import { useFetcher } from "@remix-run/react";
 import { authenticate } from "../shopify.server";
@@ -202,6 +204,14 @@ export default function Admin() {
       )
       .filter(Boolean) || [];
 
+  const handleDeleteView = (index) => {
+    setCustomisableProduct((prev) => {
+      if (!prev?.images) return prev;
+      const updatedImages = prev.images.filter((_, i) => i !== index);
+      return { ...prev, images: updatedImages };
+    });
+  };
+
   return (
     <Page>
       <TitleBar title="Customisable Product Designer" />
@@ -255,7 +265,7 @@ export default function Admin() {
                             />
                           </div>
 
-                          {/* Info column */}
+
                           <BlockStack gap="200">
                             <Text as="h3" variant="headingMd">
                               {img.name || `View ${index + 1}`}
@@ -270,6 +280,23 @@ export default function Admin() {
                               </Text>
                             )}
                           </BlockStack>
+                          {/*
+                            // Delete button also in select design area
+                          <InlineStack gap="200" blockAlign="center">
+                            <Text as="h3" variant="headingMd">
+                              {img.name || `View ${index + 1}`}
+                            </Text>
+                            {index > 0 && (
+                              <Button
+                                icon={XIcon}
+                                tone="critical"
+                                variant="tertiary"
+                                onClick={() => handleDeleteView(index)}
+                                accessibilityLabel="Delete view"
+                              />
+                            )}
+                          </InlineStack>
+                          */}
                         </InlineStack>
                       </Card>
                     ))}
@@ -297,7 +324,7 @@ export default function Admin() {
                 {customisableProduct ? (
                   <>
                     {incompleteViews.length === 0 ? (
-                      <InlineStack align="end">
+                      <InlineStack align="start">
                         <Button
                           primary
                           onClick={handleSaveProduct}

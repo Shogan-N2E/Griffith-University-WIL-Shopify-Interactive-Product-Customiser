@@ -1,4 +1,5 @@
 import { Button, Modal, Icon, TextField } from "@shopify/polaris";
+import { XIcon } from "@shopify/polaris-icons";
 import { PlusIcon } from "@shopify/polaris-icons";
 import { useState, useEffect } from "react";
 import { AdminFetch } from "./ShopifyFetch_Admin";
@@ -184,6 +185,10 @@ export default function ProductSelector({ onSelect }) {
     });
   };
 
+  const handleDelete = (index) => {
+    setImages((prev) => prev.filter((_, i) => i !== index));
+  };
+
   return (
     <div>
       <Button onClick={selectProduct}>
@@ -225,13 +230,24 @@ export default function ProductSelector({ onSelect }) {
                     marginBottom: "5px"
                   }}
                 />
-                <TextField
-                  labelHidden
-                  label={`Name for ${img.url}`}
-                  value={img.name}
-                  onChange={(val) => handleRename(index, val)}
-                  autoComplete="off"
-                />
+                <div style={{ display: "flex", alignItems: "center", gap: "4px", width: "100%" }}>
+                  <TextField
+                    labelHidden
+                    label={`Name for ${img.url}`}
+                    value={img.name}
+                    onChange={(val) => handleRename(index, val)}
+                    autoComplete="off"
+                  />
+                  {index > 0 && (
+                    <Button
+                      icon={XIcon}
+                      tone="critical"
+                      variant="tertiary"
+                      onClick={() => handleDelete(index)}
+                      accessibilityLabel="Delete view"
+                    />
+                  )}
+                </div>
               </div>
             ))}
 
