@@ -1,25 +1,6 @@
+// AddToCartButton.jsx (customiser app)
 import { useState } from "react";
-import StorefrontFetch from "./ShopifyFetch_Storefront";
-
-// shared GQL helper
-export async function addToCart(cartId, lines) {
-  const query = `
-    mutation addToCart($cartId: ID!, $lines: [CartLineInput!]!) {
-      cartLinesAdd(cartId: $cartId, lines: $lines) {
-        cart { id }
-        userErrors { field message }
-      }
-    }
-  `;
-
-  const response = await StorefrontFetch(query, { cartId, lines });
-  if (!response) throw new Error("No response from StorefrontFetch");
-  if (response.errors?.length) throw new Error(response.errors.map(e => e.message).join(", "));
-  const errs = response.data?.cartLinesAdd?.userErrors;
-  if (errs?.length) throw new Error(errs.map(e => e.message).join(", "));
-  window.dispatchEvent(new Event("cartUpdated"));
-  return response.data?.cartLinesAdd?.cart ?? null;
-}
+import StorefrontFetch from "./ShopifyFetch_Storefront"; // keep for non-embed fallback
 
 export default function AddToCartButton({
   variantId,
@@ -27,96 +8,132 @@ export default function AddToCartButton({
   layers = [],
   addonTextVariantId = null,
   addonImageVariantId = null,
+  onBeforeAdd,
 }) {
   const [showPopup, setShowPopup] = useState(false);
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  async function ensureCart() {
-    let cartId = localStorage.getItem("shopify_cart_id");
-    if (cartId) return cartId;
+  const isEmbedded =
+    typeof window !== "undefined" &&
+    window.top !== window &&
+    new URLSearchParams(window.location.search).get("embed") === "1";
 
-    const createCartQuery = `
-      mutation {
-        cartCreate {
-          cart { id checkoutUrl }
-          userErrors { field message }
-        }
-      }
-    `;
-    const data = await StorefrontFetch(createCartQuery);
-    const cart = data?.data?.cartCreate?.cart;
-    if (!cart) throw new Error("Failed to create cart");
-    localStorage.setItem("shopify_cart_id", cart.id);
-    localStorage.setItem("shopify_checkout_url", cart.checkoutUrl);
-    return cart.id;
-  }
+  const gidToNumeric = (gid) => {
+    const m = String(gid || "").match(/\/(\d+)$/);
+    return m ? m[1] : String(gid || "");
+  };
 
   async function handleAdd() {
     try {
       setError("");
-      const cartId = await ensureCart();
+      if (submitting) return;
+      setSubmitting(true);
 
-      const textLayers = layers.filter(l => l.type === "text");
-      const imageLayers = layers.filter(l => l.type === "image");
+      // Build counts from your current layer list
+      const textLayers = layers.filter((l) => l.type === "text");
+      const imageLayers = layers.filter((l) => l.type === "image");
       const textCount = textLayers.length;
       const imageCount = imageLayers.length;
+      const q = Math.max(1, parseInt(quantity, 10) || 1);
 
-      // Build lines
-      const lines = [
-        {
-          merchandiseId: variantId,
-          quantity: Math.max(1, parseInt(quantity, 10) || 1),
-          attributes: [
-            { key: "Custom Designs", value: layers.map(l => `${l.type} - ${l.name}`).join(", ") }
-          ],
-        },
-      ];
+      // 1) PREPARE EXPORTS (runs your multi-angle export and returns { designId, urls })
+     let designId = `design-${Date.now()}`;
+     let urls = [];
+     if (typeof onBeforeAdd === "function") {
+       try {
+         const res = await onBeforeAdd();
+         if (res?.designId) designId = res.designId;
+         if (Array.isArray(res?.urls)) urls = res.urls;
+       } catch (e) {
+         // If export fails, decide whether to block add-to-cart or proceed without images:
+         console.warn("onBeforeAdd failed; proceeding without URLs", e);
+       }
+     }
 
-      // Aggregate add-ons (cleaner cart)
-      if (addonTextVariantId && textCount > 0) {
-        lines.push({
-          merchandiseId: addonTextVariantId,
-          quantity: textCount * Math.max(1, parseInt(quantity, 10) || 1),
-          attributes: [
-            { key: "Addon Type", value: "Text" },
-            { key: "Count", value: String(textCount) },
-          ],
+     // Build safe per-angle properties. Shopify limits per value (~255 chars),
+     // so we store one property per URL: "Design URL 01", "Design URL 02", ...
+     const urlProps = urls.reduce((acc, u, i) => {
+       const key = `Design URL ${String(i + 1).padStart(2, "0")}`;
+       acc[key] = u;
+       return acc;
+     }, {});
+     // Optional: short summary too
+     const summaryProp =
+       urls.length > 0 ? { "Design Images": `${urls.length} image(s)` } : {};
+
+      if (isEmbedded) {
+        // Build AJAX-cart-compatible payload (numeric variant IDs  properties)
+        const items = [];
+
+        // Main product
+        items.push({
+          id: gidToNumeric(variantId),
+          quantity: q,
+          properties: {
+            "Custom Designs": layers.map((l) => `${l.type} - ${l.name}`).join(", "),
+            "Design ID": designId,
+            ...summaryProp,
+            ...urlProps,
+          },
         });
-      }
-      if (addonImageVariantId && imageCount > 0) {
-        lines.push({
-          merchandiseId: addonImageVariantId,
-          quantity: imageCount * Math.max(1, parseInt(quantity, 10) || 1),
-          attributes: [
-            { key: "Addon Type", value: "Image" },
-            { key: "Count", value: String(imageCount) },
-          ],
-        });
+
+        // Aggregate add-ons (cleaner cart). If you prefer one line per layer, push one per layer instead.
+        if (addonTextVariantId && textCount > 0) {
+          items.push({
+            id: gidToNumeric(addonTextVariantId),
+            quantity: textCount * q,
+            properties: { "Addon Type": "Text", Count: String(textCount) },
+          });
+        }
+        if (addonImageVariantId && imageCount > 0) {
+          items.push({
+            id: gidToNumeric(addonImageVariantId),
+            quantity: imageCount * q,
+            properties: { "Addon Type": "Image", Count: String(imageCount) },
+          });
+        }
+
+        // Ask the parent (storefront page) to add these to the Shopify theme cart
+        window.top.postMessage(
+          { source: "customiser", type: "ADD_TO_CART", items },
+          "*"
+        );
+
+        // Optional: close the modal from here too
+        window.top.postMessage({ source: "customiser", type: "CLOSE" }, "*");
+
+        setShowPopup(true);
+        setTimeout(() => setShowPopup(false), 1000);
+        setSubmitting(false);
+        return;
       }
 
-      await addToCart(cartId, lines);
-
-      setShowPopup(true);
-      setTimeout(() => setShowPopup(false), 1000);
+      // ---- Non-embed fallback (your current Storefront API flow) ----
+      // ... keep your addToCart(cartId, lines)  ensureCart() code here ...
+      // setShowPopup(true); etc.
     } catch (e) {
       console.error("Add to cart failed:", e);
       setError(e?.message || "Failed to add to cart");
+      } finally {
+        setSubmitting(false);
     }
   }
 
   return (
     <div className="relative">
       <button
-        className="flex-1 flex items-center justify-center gap-2 whitespace-nowrap rounded-full text-base ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 h-12 px-4 bg-red-400 text-black hover:bg-red-500 font-semibold shadow-sm"
+        className="flex-1 flex items-center justify-center gap-2 whitespace-nowrap rounded-full text-base h-12 px-4 bg-red-400 text-black hover:bg-red-500 font-semibold shadow-sm"
         onClick={handleAdd}
+        disabled={submitting}
       >
-        Add to Cart
+         {submitting ? "Preparing..." : "Add to Cart"}
       </button>
 
       {showPopup && (
         <div
           style={{ top: `-50px`, width: `250px` }}
-          className="absolute bg-pink-100 border-2 border-pink-300 text-pink-700 px-8 py-4 rounded-2xl shadow-2xl z-50 text-xl font-semibold flex items-center gap-2 animate-fadein drop-shadow-lg"
+          className="absolute bg-pink-100 border-2 border-pink-300 text-pink-700 px-8 py-4 rounded-2xl shadow-2xl z-50 text-xl font-semibold flex items-center gap-2"
         >
           <span role="img" aria-label="cart">🛒</span>
           Added to cart!

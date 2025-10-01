@@ -9,11 +9,24 @@ export default function InformationSidebar({
   displayLayers,
   allTextItems = [],
   allImageItems = [],
- }) {
-
+  prepareExports, 
+}) {
   const [quantity, setQuantity] = useState(1);
   const [addons, setAddons] = useState({ text: null, image: null });
   const [loadingAddons, setLoadingAddons] = useState(false);
+
+  // NEW: detect embed mode safely (no SSR warnings)
+  const [isEmbedded, setIsEmbedded] = useState(false);
+  useEffect(() => {
+    try {
+      if (typeof window !== "undefined") {
+        const params = new URLSearchParams(window.location.search);
+        setIsEmbedded(window.top !== window && params.get("embed") === "1");
+      }
+    } catch {
+      setIsEmbedded(false);
+    }
+  }, []);
 
   // fetch add-ons by title
   useEffect(() => {
@@ -49,14 +62,12 @@ export default function InformationSidebar({
   const addonTextPrice = addons.text?.price ?? 0;
   const addonImagePrice = addons.image?.price ?? 0;
 
-  // per-unit subtotal for a single item (base + add-ons for this design)
   const perUnitSubtotal = basePrice
     + (textCount * addonTextPrice)
     + (imageCount * addonImagePrice);
 
   const orderSubtotal = (perUnitSubtotal * quantity).toFixed(2);
 
-  // breakdown rows
   const priceBreakdown = [
     { label: "Base Price", value: basePrice },
     ...(textCount > 0 && addons.text
@@ -66,23 +77,6 @@ export default function InformationSidebar({
       ? [{ label: `Image Add-ons (${imageCount}×$${addonImagePrice.toFixed(2)})`, value: imageCount * addonImagePrice }]
       : []),
   ];
-
-
-  const cartLayers = useMemo(() => {
-    const items = (allTextItems.length || allImageItems.length)
-      ? [...allTextItems, ...allImageItems]
-      : (displayLayers || []);
-
-
-    return items.map(l => ({
-      ...l,
-      // ensure name exists; include view tag if available
-      name: l.name || (l.text ? l.text : l.type === 'text' ? 'Text' : 'Image'),
-      _label: `${l.view ? `[${l.view}] ` : ''}${l.type} - ${l.name || l.text || ''}`.trim(),
-    }));
-  }, [allTextItems, allImageItems, displayLayers]);
-
-
 
   return (
     <div className="p-6 flex flex-col justify-between h-full">
@@ -188,16 +182,20 @@ export default function InformationSidebar({
           <span className="text-xl font-bold text-gray-900">${orderSubtotal}</span>
         </div>
 
-        {/* Buttons */}
-        <div className="flex gap-4">
+        <div className="flex gap-4 justify-around">
           <AddToCartButton
             variantId={variant}
             quantity={parseInt(quantity, 10)}
-            layers={cartLayers}
+            layers={displayLayers}
             addonTextVariantId={addons.text?.variantId || null}
             addonImageVariantId={addons.image?.variantId || null}
+            onBeforeAdd={prepareExports}
           />
-          <CheckoutButton />
+
+
+          {!isEmbedded && (
+            <CheckoutButton />
+          )}
         </div>
       </div>
     </div>

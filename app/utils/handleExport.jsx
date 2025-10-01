@@ -1,76 +1,123 @@
 import { Canvg } from "canvg";
 
+async function blobToDataURL(blob) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(r.result);
+    r.onerror = reject;
+    r.readAsDataURL(blob);
+  });
+}
+
+async function urlToDataURL(url) {
+  const res = await fetch(url, { mode: "cors", credentials: "omit" });
+  if (!res.ok) throw new Error(`Failed to fetch ${url}: ${res.status}`);
+  const blob = await res.blob();
+  return blobToDataURL(blob);
+}
+
+async function inlineExternalImages(svgEl) {
+  const clone = svgEl.cloneNode(true);
+  const XLINK = "http://www.w3.org/1999/xlink";
+  const images = clone.querySelectorAll("image");
+  const jobs = [];
+  images.forEach((img) => {
+    const href =
+      img.getAttributeNS(XLINK, "href") ||
+      img.getAttribute("href") ||
+      img.getAttribute("xlink:href");
+    if (!href || href.startsWith("data:")) return;
+    jobs.push(
+      (async () => {
+        try {
+          const dataUrl = await urlToDataURL(href);
+          img.setAttributeNS(XLINK, "href", dataUrl);
+          img.setAttribute("href", dataUrl);
+          img.removeAttribute("crossorigin");
+        } catch (e) {
+          console.warn("Failed to inline image:", href, e);
+        }
+      })()
+    );
+  });
+  if (jobs.length) await Promise.all(jobs);
+  return clone;
+}
+
+function resolveSVGSize(svgEl) {
+  const vb = svgEl.viewBox && svgEl.viewBox.baseVal;
+  const attrW =
+    (svgEl.width && svgEl.width.baseVal && svgEl.width.baseVal.value) ||
+    parseFloat(svgEl.getAttribute("width"));
+  const attrH =
+    (svgEl.height && svgEl.height.baseVal && svgEl.height.baseVal.value) ||
+    parseFloat(svgEl.getAttribute("height"));
+  let w = attrW || (vb && vb.width) || svgEl.clientWidth || 0;
+  let h = attrH || (vb && vb.height) || svgEl.clientHeight || 0;
+  if (!w || !h) {
+    const rect = svgEl.getBoundingClientRect();
+    w = w || rect.width || 0;
+    h = h || rect.height || 0;
+  }
+  return { width: Math.max(1, Math.round(w)), height: Math.max(1, Math.round(h)) };
+}
+
 /**
- * Exports the current design area to a PNG.
- * @param {Object} designAreaRef - ref to the design area SVG container
- * @param {number} scale - optional scale for high-DPI export (default 4)
- * @param {boolean} uploadToServer - whether to send PNG to server
+ * Export the current DesignArea SVG to PNG.
+ * Usage: await handleExport(designAreaRef, { scale:4, uploadToServer:true, filename:"my.png" })
  */
-export default async function handleExport(designAreaRef, scale = 4, uploadToServer = false) {
-  if (!designAreaRef.current?.getSVG) return;
+export default async function handleExport(designAreaRef, opts = {}) {
+  const {
+    scale = 4,
+    uploadToServer = false,
+    filename = `design-${Date.now()}.png`,
+  } = opts;
+
+  if (!designAreaRef?.current?.getSVG) {
+    throw new Error("DesignArea ref is missing getSVG()");
+  }
 
   const svgElement = designAreaRef.current.getSVG();
-  const rect = svgElement.getBoundingClientRect();
+  const { width: baseW, height: baseH } = resolveSVGSize(svgElement);
 
-  let svgString = new XMLSerializer().serializeToString(svgElement);
+  const s = Number.isFinite(Number(scale)) ? Number(scale) : 4;
+  const cw = Math.max(1, Math.floor(baseW * s));
+  const ch = Math.max(1, Math.floor(baseH * s));
 
-  // Create a canvas scaled for high DPI
+  const inlinedSVG = await inlineExternalImages(svgElement);
+  let svgString = new XMLSerializer().serializeToString(inlinedSVG);
+
   const canvas = document.createElement("canvas");
-  canvas.width = rect.width * scale;
-  canvas.height = rect.height * scale;
+  canvas.width = cw;
+  canvas.height = ch;
 
   const ctx = canvas.getContext("2d");
-  ctx.scale(scale, scale);
 
+  // Match <svg> size to canvas so Canvg paints at full res
   svgString = svgString.replace(
-  /<svg([^>]+)width="([^"]+)"([^>]+)height="([^"]+)"([^>]*)>/,
-  `<svg$1width="${canvas.width}"$3height="${canvas.height}"$5>`
-);
+    /<svg([^>]+)width="([^"]+)"([^>]+)height="([^"]+)"([^>]*)>/,
+    `<svg$1width="${cw}"$3height="${ch}"$5>`
+  );
 
-  // Render SVG into canvas using canvg
   const v = await Canvg.fromString(ctx, svgString, {
     ignoreMouse: true,
     ignoreAnimation: true,
   });
   await v.render();
 
-  // Convert canvas to Blob
-  canvas.toBlob(async (blob) => {
-    if (!blob) {
-      console.error("Failed to generate PNG");
-      return;
-    }
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+  if (!blob) throw new Error("Failed to generate PNG");
 
-    // Download directly
-    /*
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `design-${Date.now()}.png`;
-    link.click();
-    URL.revokeObjectURL(url);
-    */
-   
-    // Upload to server
-    if (uploadToServer) {
-      const formData = new FormData();
-      formData.append("file", blob, `design-${Date.now()}.png`);
-
-      try {
-        const response = await fetch("/api/svgconvert", {
-          method: "POST",
-          body: formData,
-        });
-
-        const data = await response.json();
-        if (data.success) {
-          console.log("PNG saved to server at:", data.url);
-        } else {
-          console.error("Server upload failed:", data.error);
-        }
-      } catch (err) {
-        console.error("Upload error:", err);
-      }
-    }
-  }, "image/png");
+  if (!uploadToServer) return { blob };
+const response = await fetch(
+  `/api/svgconvert?filename=${encodeURIComponent(filename)}`,
+  {
+    method: "POST",
+    headers: { "Content-Type": "image/png" },
+    body: blob,
+  }
+);
+const data = await response.json();
+if (!data?.success) throw new Error(data?.error || "Upload failed");
+return { url: data.url };
 }

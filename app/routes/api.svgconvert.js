@@ -4,17 +4,19 @@ import { json } from "@remix-run/node";
 
 export const action = async ({ request }) => {
   try {
-    const formData = await request.formData();
-    const file = formData.get("file");
+    const url = new URL(request.url);
+    const explicitName = url.searchParams.get("filename");
+    const filename =
+      explicitName && explicitName.endsWith(".png")
+        ? explicitName
+        : `design-${Date.now()}.png`;
 
-    if (!file || !(file instanceof Blob)) {
-      return json({ success: false, error: "No file uploaded" });
+    const arrayBuffer = await request.arrayBuffer();
+    if (!arrayBuffer || arrayBuffer.byteLength === 0) {
+      return json({ success: false, error: "Empty PNG body" });
     }
 
-    const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
-
-    const filename = `design-${Date.now()}.png`;
     const filepath = path.resolve("public", filename);
     fs.writeFileSync(filepath, buffer);
 

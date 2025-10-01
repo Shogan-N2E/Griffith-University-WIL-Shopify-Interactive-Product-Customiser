@@ -1,11 +1,32 @@
-import React, { forwardRef, useState, useImperativeHandle, useEffect } from "react";
+import React, {
+  forwardRef,
+  useState,
+  useImperativeHandle,
+  useEffect,
+  useRef,
+  useId,
+} from "react";
 import TextItem from "./TextItem";
 import { ImageItem } from "./Image";
+import calculateStarPoints from "./CalculateStar";
 
 // The DesignArea component represents the editable canvas where text and images can be placed.
 // It uses forwardRef so the parent(canvas.jsx) can directly call functions.
-const DesignArea = forwardRef(({ coords, texts: externalTexts = [], images: externalImages = [], onTextsChange, onImagesChange, onSelectionChange }, ref) => {
-  const { x, y, width, height } = coords;
+const DesignArea = forwardRef(
+  (
+    {
+      coords,
+      texts: externalTexts = [],
+      images: externalImages = [],
+      onTextsChange,
+      onImagesChange,
+      onSelectionChange,
+      clipShape = null, // <-- NEW
+      showClipOutline = false, // optional dashed preview
+    },
+    ref
+  ) => {
+    const { x, y, width, height } = coords;
 
   //-----States----
   const [texts, setTexts] = useState(externalTexts); // Text Objects
@@ -160,6 +181,7 @@ const addText = () => {
     });
   };
 
+  /*
     // Update image position while clamping to canvas boundaries
   const updateImagePosition = (id, newX, newY) => {
     function clamp(value, min, max) {
@@ -177,6 +199,21 @@ const addText = () => {
       return updated;
     });
   };
+*/
+
+    const updateImagePosition = (id, newX, newY) => {
+
+    setImages(items => {
+      const updated = items.map(item => {
+        if (item.id !== id) return item;
+        const clampedX = newX;
+        const clampedY = newY;
+        return { ...item, x: clampedX, y: clampedY };
+      });
+      if (onImagesChange) onImagesChange(updated);
+      return updated;
+    });
+  }
 
   // Update image size
   const updateImageSize = (id, newWidth, newHeight, newX, newY) => {
@@ -344,128 +381,218 @@ const addText = () => {
       },
   }));
 
+  // ---------- clip path (INSIDE SVG) ----------
+    const rid = useId?.() || `clip-${Math.random().toString(36).slice(2)}`;
+    const clipId = `${rid}-mask`;
+
+    // Star inner/outer radii (local coords) if needed
+    const star = (() => {
+      if (!clipShape || clipShape.shape !== "star") return null;
+      const points = clipShape.points || 5;
+      // local outer radius is half of the local width
+      const rOuterLocal = width / 2;
+      // preserve rInner/rOuter ratio from the source definition
+      const ratio =
+        clipShape.rOuter > 0 ? (clipShape.rInner || (clipShape.rOuter * 0.5)) / clipShape.rOuter : 0.5;
+      const rInnerLocal = rOuterLocal * ratio;
+      return { points, rOuterLocal, rInnerLocal, cx: width / 2, cy: height / 2 };
+    })();
+
+    const outlineProps = showClipOutline
+      ? { fill: "none", stroke: "black", strokeDasharray: "6 4", strokeWidth: 2 }
+      : { fill: "none" };
+
   // Reference to the SVG element
   const svgRef = React.useRef();
 
   //----Render-----
   return (
     <svg
-      xmlns="http://www.w3.org/2000/svg" 
-      xmlnsXlink="http://www.w3.org/1999/xlink"
-      ref={svgRef}
-      id="design-svg"
-      left= {x}
-      top= {y}
-      width= {width}
-      height= {height}
-      viewBox={`${x} ${y} ${width} ${height}`}
+        xmlns="http://www.w3.org/2000/svg"
+        xmlnsXlink="http://www.w3.org/1999/xlink"
+        ref={svgRef}
+        id="design-svg"
+        width={width}
+        height={height}
+        viewBox={`${x} ${y} ${width} ${height}`}
+        onClick={handleCanvasClick}
+      >
+        {clipShape && (
+          <defs>
+            <clipPath id={clipId} clipPathUnits="userSpaceOnUse">
+              {clipShape.shape === "rectangle" && (
+                <rect x={0} y={0} width={width} height={height} />
+              )}
+              {clipShape.shape === "ellipse" && (
+                <ellipse cx={width / 2} cy={height / 2} rx={width / 2} ry={height / 2} />
+              )}
+              {clipShape.shape === "star" && star && (
+                <polygon
+                  points={calculateStarPoints(
+                    star.cx,
+                    star.cy,
+                    star.rOuterLocal,
+                    star.rInnerLocal,
+                    star.points
+                  )}
+                />
+              )}
+            </clipPath>
+          </defs>
+        )}
 
-      onClick={handleCanvasClick}
-    >
-      {drawList.map(({ type, data }) => {
-        if (!data.visible) return null;
-
-        if (type === 'text') {
-          const {
-            id, x, y, text, isEditing, fontSize = 18, font = "Comic Neue",
-            isBold = false, isItalic = false, isUnderline = false, isStrikethrough = false,
-            rotation = 0, textAlign = 'left', color = '#000000',
-            isCurved = false, curveType = 'Arch Up', curveIntensity = 0,
-            // NEW: use flip flags + (optional) width/height if present
-            flipX = false, flipY = false, width: tw, height: th,
-          } = data;
-
-          // Flip around text center if width/height exist; otherwise around (x,y)
-          const sx = flipX ? -1 : 1;
-          const sy = flipY ? -1 : 1;
-          const pivotX = (tw != null ? x + tw / 2 : x);
-          const pivotY = (th != null ? y + th / 2 : y);
-          const flipTransform =
-            sx === 1 && sy === 1
-              ? undefined
-              : `translate(${pivotX},${pivotY}) scale(${sx},${sy}) translate(${-pivotX},${-pivotY})`;
-
-          return (
-            <g
-              key={`text-${id}`}
-              transform={flipTransform}
-              onClick={(e) => { e.stopPropagation(); handleSpecificTextClick(id); }}
-            >
-              <TextItem
-                svgRef={svgRef}
-                id={id}
-                x={x}
-                y={y}
-                initialText={text}
-                font={font}
-                fontSize={fontSize}
-                isBold={isBold}
-                isItalic={isItalic}
-                isUnderline={isUnderline}
-                isStrikethrough={isStrikethrough}
-                rotation={rotation}
-                textAlign={textAlign}
-                color={color}
-                isCurved={isCurved}
-                curveType={curveType}
-                curveIntensity={curveIntensity}
-                isSelected={selectedTextId === id}
-                isEditing={isEditing}
-                onChange={(newText) => updateText(id, newText)}
-                onEditComplete={() => finishEditing(id)}
-                onPositionChange={(pos) => updatePosition(id, pos)}
-                onRotationChange={(rot) => updateTextRotation(id, rot)}
-                onFontSizeChange={(fs) => updateTextStyle(id, { fontSize: fs })}
-                onSelect={(textId) => {
-                  setSelectedTextId(textId);
-                  setSelectedImageId(null);
-                  onSelectionChange && onSelectionChange({ type: 'text', id: textId });
-                }}
+        {/* Optional visual outline of the mask */}
+        {clipShape && showClipOutline && (
+          <>
+            {clipShape.shape === "rectangle" && (
+              <rect x={0} y={0} width={width} height={height} {...outlineProps} />
+            )}
+            {clipShape.shape === "ellipse" && (
+              <ellipse cx={width / 2} cy={height / 2} rx={width / 2} ry={height / 2} {...outlineProps} />
+            )}
+            {clipShape.shape === "star" && star && (
+              <polygon
+                points={calculateStarPoints(
+                  star.cx,
+                  star.cy,
+                  star.rOuterLocal,
+                  star.rInnerLocal,
+                  star.points
+                )}
+                {...outlineProps}
               />
-            </g>
-          );
-        }
+            )}
+          </>
+        )}
 
+        {/* Everything below is CLIPPED when clipShape is provided */}
+        <g clipPath={clipShape ? `url(#${clipId})` : undefined}>
+          {drawList.map(({ type, data }, globalIdx) => {
+            if (!data.visible) return null;
 
-        const { id, x, y, src, width, height, rotation = 0, flipX = false, flipY = false } = data;
+            if (type === "text") {
+              const {
+                id,
+                x,
+                y,
+                text,
+                isEditing,
+                fontSize = 18,
+                font = "Comic Neue",
+                isBold = false,
+                isItalic = false,
+                isUnderline = false,
+                isStrikethrough = false,
+                rotation = 0,
+                textAlign = "left",
+                color = "#000000",
+                isCurved = false,
+                curveType = "Arch Up",
+                curveIntensity = 0,
+                flipX = false,
+                flipY = false,
+                width: tw,
+                height: th,
+              } = data;
 
-        // For images, (x,y) is the center → pivot there
-        const sx = flipX ? -1 : 1;
-        const sy = flipY ? -1 : 1;
-        const pivotX = x + (width ?? 0) / 2;
-        const pivotY = y + (height ?? 0) / 2;
-        const flipTransform =
-          sx === 1 && sy === 1
-            ? undefined
-            : `translate(${pivotX},${pivotY}) scale(${sx},${sy}) translate(${-pivotX},${-pivotY})`;
+              const sx = flipX ? -1 : 1;
+              const sy = flipY ? -1 : 1;
+              const pivotX = tw != null ? x + tw / 2 : x;
+              const pivotY = th != null ? y + th / 2 : y;
+              const flipTransform =
+                sx === 1 && sy === 1
+                  ? undefined
+                  : `translate(${pivotX},${pivotY}) scale(${sx},${sy}) translate(${-pivotX},${-pivotY})`;
 
-        return (
-          <g
-            key={`image-${id}`}
-            transform={flipTransform}
-            onClick={(e) => { e.stopPropagation(); handleImageClick(id); }}
-          >
-            <ImageItem
-              svgRef={svgRef}
-              id={id}
-              x={x}
-              y={y}
-              src={src}
-              width={width}
-              height={height}
-              rotation={rotation}
-              visible={true}
-              isSelected={selectedImageId === id}
-              onPositionChange={updateImagePosition}
-              onSizeChange={updateImageSize}
-              onRotationChange={updateImageRotation}
-              onClick={handleImageClick}
-            />
-          </g>
-        );
-      })}
-    </svg>
-  );
-});
+              return (
+                <g
+                  key={`text-${id}`}
+                  transform={flipTransform}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleSpecificTextClick(id);
+                  }}
+                >
+                  <TextItem
+                    svgRef={svgRef}
+                    id={id}
+                    x={x}
+                    y={y}
+                    initialText={text}
+                    font={font}
+                    fontSize={fontSize}
+                    isBold={isBold}
+                    isItalic={isItalic}
+                    isUnderline={isUnderline}
+                    isStrikethrough={isStrikethrough}
+                    rotation={rotation}
+                    textAlign={textAlign}
+                    color={color}
+                    isCurved={isCurved}
+                    curveType={curveType}
+                    curveIntensity={curveIntensity}
+                    isSelected={selectedTextId === id}
+                    isEditing={isEditing}
+                    onChange={(newText) => updateText(id, newText)}
+                    onEditComplete={() => finishEditing(id)}
+                    onPositionChange={(pos) => updatePosition(id, pos)}
+                    onRotationChange={(rot) => updateTextRotation(id, rot)}
+                    onFontSizeChange={(fs) => updateTextStyle(id, { fontSize: fs })}
+                    onSelect={(textId) => {
+                      setSelectedTextId(textId);
+                      setSelectedImageId(null);
+                      onSelectionChange && onSelectionChange({ type: "text", id: textId });
+                    }}
+                  />
+                </g>
+              );
+            }
+
+            const { id, x, y, src, width: iw, height: ih, rotation = 0, flipX = false, flipY = false } =
+              data;
+
+            const sx = flipX ? -1 : 1;
+            const sy = flipY ? -1 : 1;
+            const pivotX = x + (iw ?? 0) / 2;
+            const pivotY = y + (ih ?? 0) / 2;
+            const flipTransform =
+              sx === 1 && sy === 1
+                ? undefined
+                : `translate(${pivotX},${pivotY}) scale(${sx},${sy}) translate(${-pivotX},${-pivotY})`;
+
+            return (
+              <g
+                key={`image-${id}`}
+                transform={flipTransform}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleImageClick(id);
+                }}
+              >
+                <ImageItem
+                  svgRef={svgRef}
+                  id={id}
+                  x={x}
+                  y={y}
+                  src={src}
+                  width={iw}
+                  height={ih}
+                  rotation={rotation}
+                  visible={true}
+                  isSelected={selectedImageId === id}
+                  onPositionChange={updateImagePosition}
+                  onSizeChange={updateImageSize}
+                  onRotationChange={updateImageRotation}
+                  onClick={handleImageClick}
+                />
+              </g>
+            );
+          })}
+        </g>
+      </svg>
+    );
+  }
+);
+
 
 export default DesignArea;

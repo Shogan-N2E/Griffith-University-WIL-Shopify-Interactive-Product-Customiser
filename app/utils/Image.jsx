@@ -111,8 +111,8 @@ export function ImageItem({
       let newY = startPos.y + deltaY;
       
       // Clamp within SVG boundaries
-      newX = clamp(newX, -startPos.x / 2, parentRect.width - startPos.x / 2);
-      newY = clamp(newY, -startPos.y / 2, parentRect.height - startPos.y / 2);
+      //newX = clamp(newX, -startPos.x / 2, parentRect.width - startPos.x / 2);
+      //newY = clamp(newY, -startPos.y / 2, parentRect.height - startPos.y / 2);
       
       if (onPositionChange) {
         onPositionChange(id, newX, newY);

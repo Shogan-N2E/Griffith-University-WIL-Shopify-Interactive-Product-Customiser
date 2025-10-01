@@ -1,4 +1,5 @@
 import { Button, Modal, Icon, TextField } from "@shopify/polaris";
+import { XIcon } from "@shopify/polaris-icons";
 import { PlusIcon } from "@shopify/polaris-icons";
 import { useState, useEffect } from "react";
 import { AdminFetch } from "./ShopifyFetch_Admin";
@@ -60,12 +61,51 @@ query getProductImages($id: ID!) {
   }
 }
 
-export default function ProductSelector({ onSelect }) {
+export default function ProductSelector({ onSelect, initial }) {
   const [product, setProduct] = useState(null);
   const [images, setImages] = useState([]);
   const [showModal, setShowModal] = useState(false);
   const [tempSelection, setTempSelection] = useState([]);
 
+  useEffect(() => {
+    let isMounted = true;
+    async function hydrate() {
+      if (!initial) return;
+      // Set product basics
+      const base = {
+        id: initial.id,
+        title: initial.title || "Selected product",
+        handle: initial.handle || "",
+        variantId: initial.variantId || null,
+        imageUrl: initial.imageUrl || initial.images?.[0]?.url || null,
+        imageList: [], // will fetch below
+      };
+      if (!isMounted) return;
+      setProduct(base);
+      setImages(initial.images || []);
+
+      // Fetch all images from Shopify for the modal (so admin can add more angles)
+      try {
+        const all = await fetchImages(initial.id);
+        if (!isMounted) return;
+        // Store the full list; the modal UI will let the user pick which to add
+        setProduct((prev) => ({ ...(prev || base), imageList: all }));
+      } catch (e) {
+        console.error("Failed to fetch images for initial product", e);
+      }
+
+      // Notify parent that we have a selection ready
+      if (onSelect) {
+        onSelect({
+          ...base,
+          images: initial.images || [],
+          imageList: undefined, // parent doesn’t need this right now
+        });
+      }
+    }
+    hydrate();
+    return () => { isMounted = false; };
+  }, [initial]);
   /*
   -----Opens Shopify resource picker and handles product selection-----
    */
@@ -80,7 +120,7 @@ export default function ProductSelector({ onSelect }) {
       type: "product",
       action: "select",
     });
-    
+
     // If user selected at least one product
     if (selected && selected.length > 0) {
       const { id, title, variants, images, handle } = selected[0];
@@ -91,7 +131,7 @@ export default function ProductSelector({ onSelect }) {
 
       let allImages = [];
       try {
-        allImages = await fetchImages(id);
+        allImages = await fetchImages(id); // <-- await here
       } catch (err) {
         console.error("Failed to fetch all images", err);
       }
@@ -184,6 +224,10 @@ export default function ProductSelector({ onSelect }) {
     });
   };
 
+  const handleDelete = (index) => {
+    setImages((prev) => prev.filter((_, i) => i !== index));
+  };
+
   return (
     <div>
       <Button onClick={selectProduct}>
@@ -225,13 +269,24 @@ export default function ProductSelector({ onSelect }) {
                     marginBottom: "5px"
                   }}
                 />
-                <TextField
-                  labelHidden
-                  label={`Name for ${img.url}`}
-                  value={img.name}
-                  onChange={(val) => handleRename(index, val)}
-                  autoComplete="off"
-                />
+                <div style={{ display: "flex", alignItems: "center", gap: "4px", width: "100%" }}>
+                  <TextField
+                    labelHidden
+                    label={`Name for ${img.url}`}
+                    value={img.name}
+                    onChange={(val) => handleRename(index, val)}
+                    autoComplete="off"
+                  />
+                  {index > 0 && (
+                    <Button
+                      icon={XIcon}
+                      tone="critical"
+                      variant="tertiary"
+                      onClick={() => handleDelete(index)}
+                      accessibilityLabel="Delete view"
+                    />
+                  )}
+                </div>
               </div>
             ))}
 

@@ -4,11 +4,11 @@ Merchants can toggle this on/off in the Theme Editor.
 {% endcomment %}
 
 <script>
-  // In dev, hardcode ngrok tunnel. In prod, set dynamically via app config
-  window.APP_URL = "http://localhost:8080";
+  // Set this to your app’s public base URL (ngrok for dev)
+  window.CUSTOMISER_APP_URL = "https://c12a911c061c.ngrok-free.app";
+  window.CUSTOMISER_DEBUG = true; // optional to see console logs
 </script>
-
-<script src="{{ 'embed.js' | asset_url }}" defer></script>
+{{ 'embed.js' | asset_url | script_tag }}
 
 {% schema %}
 {

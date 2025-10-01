@@ -1,93 +1,161 @@
-import { useLoaderData, Link, Form } from "@remix-run/react";
+import { useLoaderData, useFetcher } from "@remix-run/react";
 import { getProducts } from "../utils/PrismaFetch";
 import { authenticate } from "../shopify.server";
 import prisma from "../db.server";
 
-// Fetches all products from the prisma database before rendering the page
+import {
+  Page,
+  Layout,
+  Button,
+  ResourceList,
+  ResourceItem,
+  Thumbnail,
+} from "@shopify/polaris";
+
+const domain = import.meta.env.VITE_SHOPIFY_APP_URL;
+const newProductUrl = `https://admin.shopify.com/store/${domain.split(".")[0]}/products/new`;
+
 export async function loader() {
-  const products = await getProducts();
-  return { products };
+  const products = await getProducts(); // ideally already ordered by createdAt DESC
+  // If not ordered, you can sort: products.sort((a,b)=> new Date(b.createdAt)-new Date(a.createdAt));
+
+const seen = new Set();
+const filtered = [];
+
+for (const p of products) {
+  const key = Math.floor(new Date(p.createdAt).getTime() / 1000); // per second
+  if (!seen.has(key)) {
+    seen.add(key);
+    filtered.push(p); // keeps the first item for that second
+  }
 }
 
-// Deletes an entry from the prisma database.
+return { products: filtered };
+}
+
 export async function action({ request }) {
-  // Ensure the request is authenticated as an admin
   await authenticate.admin(request);
 
   const formData = await request.formData();
   const actionType = formData.get("_action");
 
-  // Handle product deletion
-  if (actionType === "deleteProduct") {
-  const id = formData.get("id");
+// Deletes an entry (and all others created in the same second)
+if (actionType === "deleteProduct") {
+  const id = Number(formData.get("id"));
+  if (!id) return { success: false, error: "Missing id" };
 
-  if (id) {
-    await prisma.customisableProduct.delete({
-      where: { id: Number(id) }, // cascade deletes related Angles & DesignAreas
-    });
-    return { success: true, deleted: true };
+  // Find the row to get its createdAt
+  const base = await prisma.customisableProduct.findUnique({
+    where: { id },
+    select: { createdAt: true },
+  });
 
-  }
-  return redirect("/"); // reload page after deletion
-  }
-  // Return a fallback response if no action was matched
+  if (!base) return { success: false, error: "Not found" };
+
+  // Compute the [start, end) window for that exact second (UTC)
+  const start = new Date(Math.floor(base.createdAt.getTime() / 1000) * 1000);
+  const end = new Date(start.getTime() + 1000);
+
+  // Delete everything created in that same second
+  // (angles/designAreas will cascade if your schema uses onDelete: Cascade)
+  const result = await prisma.customisableProduct.deleteMany({
+    where: { createdAt: { gte: start, lt: end } },
+  });
+
+  return { success: true, deleted: result.count };
+}
+
+
   return { success: false };
 }
 
-export default function Landing() {
+// Small child component so we can use a hook without breaking ResourceList's requirement
+function DeleteProductButton({ productId }) {
+  const fetcher = useFetcher();
+  const isThisSubmitting =
+    fetcher.state === "submitting" &&
+    fetcher.submission?.formData.get("id") === String(productId);
+
+  return (
+    <fetcher.Form method="post" onClick={(e) => e.stopPropagation()}>
+      <input type="hidden" name="_action" value="deleteProduct" />
+      <input type="hidden" name="id" value={productId} />
+      <Button
+        destructive
+        variant="plain"
+        tone="critical"
+        submit
+        disabled={isThisSubmitting}
+      >
+        {isThisSubmitting ? "Deleting..." : "Delete"}
+      </Button>
+    </fetcher.Form>
+  );
+}
+
+export default function AdminApp() {
   const { products } = useLoaderData();
 
-return (
-  <div>
-    <div className="flex gap-2 mx-4">
-      {/* Button that redirects to the add product page in the admin dashboard */}
-      <a
-        href="https://admin.shopify.com/store/teststore-stuff/products/new"
-        target="_top"
-        className="bg-blue-600 text-white text-xs px-3 py-2 rounded hover:bg-blue-700 shadow inline-flex items-center justify-center"
-      >
-        Add New Product
-      </a>
-      {/* Button that redirects the designer dashboard */}
-      <Link to={`/app/admin`}>
-        <button
-          className="bg-blue-600 text-white text-xs px-3 py-2 rounded hover:bg-blue-700 shadow inline-flex items-center justify-center"
-        >
-          Prepare Item For Customisation
-        </button>
-      </Link>
-    </div>
-    
-      
-    <div className="grid grid-cols-3 gap-6 p-8">
-    {products.map((product) => (
-      <div key={product.id} className="relative group">
-        {/* Clicking on product image navigates to the customiser page */}
-        <Link to={`/app/customiser/${product.id}`}>
-          <img
-            src={product.imageUrl}
-            alt={`Product ${product.id}`}
-            className="w-64 h-64 object-cover rounded shadow hover:scale-105 transition"
+  return (
+    <Page
+      title="Customisable Products"
+      primaryAction={{
+        content: "Create Customisable Product",
+        url: "/app/admin", // keep embedded; no `external: true`
+      }}
+      secondaryActions={[
+        {
+          content: "Add New Product",
+          onAction: () => {
+            window.open(newProductUrl, "_top"); // this one should be external
+          },
+        },
+      ]}
+    >
+      <Layout>
+        <Layout.Section>
+          <ResourceList
+            resourceName={{ singular: "product", plural: "products" }}
+            items={products}
+            renderItem={(product) => {
+              return (
+                <ResourceItem
+                  id={product.id}
+                  url={`/app/customiser/${product.id}`}
+                  media={
+                    <Thumbnail
+                      source={product.imageUrl}
+                      alt={product.itemName}
+                      size="large"
+                    />
+                  }
+                >
+                  <h3 className="mb-2 font-semibold">{product.itemName}</h3>
+
+                  <div className="flex justify-between w-full">
+                    {/* Preview (stays inside app) */}
+                    <Button url={`/app/customiser/${product.id}`}
+                            onClick={(e) => e.stopPropagation()}>
+                      Preview
+                    </Button>
+
+                    {/* Edit (pre-fills designer) */}
+                    <Button
+                      url={`/app/admin?editId=${product.id}`}
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      Edit
+                    </Button>
+
+                    {/* Delete */}
+                    <DeleteProductButton productId={product.id} />
+                  </div>
+                </ResourceItem>
+              );
+            }}
           />
-        </Link>
-
-        {/* Display product name */}
-        <h1>{product.itemName}</h1>
-
-        {/* Delete button for removing the product */}
-        <Form method="post" className="top-2">
-          <input type="hidden" name="_action" value="deleteProduct" />
-          <input type="hidden" name="id" value={product.id} />
-          <button
-            type="submit"
-            className="bg-red-600 text-white text-xs px-2 py-1 rounded hover:bg-red-700 shadow"            
-          >
-            Delete
-          </button>
-        </Form>
-      </div>
-    ))}
-    </div>
-  </div>
+        </Layout.Section>
+      </Layout>
+    </Page>
   );
 }
