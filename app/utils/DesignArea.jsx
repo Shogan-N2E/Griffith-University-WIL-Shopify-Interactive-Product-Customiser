@@ -441,7 +441,6 @@ const addText = () => {
           </defs>
         )}
 
-        {/* Optional visual outline of the mask */}
         {clipShape && showClipOutline && (
           <>
             {clipShape.shape === "rectangle" && (
@@ -465,7 +464,6 @@ const addText = () => {
           </>
         )}
 
-        {/* Everything below is CLIPPED when clipShape is provided */}
         <g clipPath={clipShape ? `url(#${clipId})` : undefined}>
           {drawList.map(({ type, data }, globalIdx) => {
             if (!data.visible) return null;

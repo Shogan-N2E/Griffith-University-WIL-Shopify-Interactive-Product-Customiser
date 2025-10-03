@@ -1,7 +1,6 @@
-// CenterCanvas.jsx
 import { useEffect } from "react";
 import DesignArea from "../utils/DesignArea";
-import calculateStarPoints from "../utils/CalculateStar"; // for star guide only
+import calculateStarPoints from "../utils/CalculateStar";
 
 export default function CenterCanvas(props) {
   const {
@@ -60,7 +59,7 @@ export default function CenterCanvas(props) {
     }
 
     if (da.shape === "star") {
-      const size = da.rOuter * 2 * imageDims.width; // rOuter relative to image width
+      const size = da.rOuter * 2 * imageDims.width;
       const left = da.cx * imageDims.width - size / 2;
       const top = da.cy * imageDims.height - size / 2;
       return { left, top, width: size, height: size };
@@ -72,11 +71,9 @@ export default function CenterCanvas(props) {
   const box = computeBounds();
   const da = selectedAngle.designArea;
 
-  // Visual shape guide (no masking here; pointer-events: none)
   const renderGuide = () => {
     if (!da || !imageDims.width) return null;
 
-    // Rectangle guide: simple positioned box
     if (da.shape === "rectangle") {
       return (
         <div
@@ -93,7 +90,6 @@ export default function CenterCanvas(props) {
       );
     }
 
-    // Ellipse/star guides: draw directly in image space for accurate outline
     return (
       <svg
         className="absolute pointer-events-none"
@@ -150,10 +146,8 @@ export default function CenterCanvas(props) {
             onLoad={measureImg}
           />
 
-          {/* shape-accurate visual guide (no clipping) */}
           {renderGuide()}
 
-          {/* DesignArea overlay (no border here); actual clipping is inside DesignArea */}
           {box && (
             <div
               className="absolute flex justify-center items-center"
@@ -173,7 +167,7 @@ export default function CenterCanvas(props) {
                 onTextsChange={setCanvasTexts}
                 onImagesChange={setCanvasImages}
                 onSelectionChange={handleSelectionChange}
-                clipShape={selectedAngle.designArea} // <- clipping done inside DesignArea
+                clipShape={selectedAngle.designArea}
               />
             </div>
           )}

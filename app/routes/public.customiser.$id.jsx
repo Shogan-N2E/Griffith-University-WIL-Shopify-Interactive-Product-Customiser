@@ -11,7 +11,6 @@ import Toolbar from "../components/Toolbar";
 import InformationSidebar from "../components/InformationSidebar";
 import LayerPanel from "../components/LayerPanel";
 import CenterCanvas from "../components/CanvasDisplay";
-import handleExport from "../utils/handleExport";
 
 // Toolbar action helpers
 import { handleToolbarZoom } from "../components/ToolbarActions/ToolbarZoom";
@@ -79,7 +78,6 @@ async function fetchProduct(productId) {
     const response = await StorefrontFetch(query, { id: productId });
     if (!response) throw new Error("No response from StorefrontFetch");
     if (response.errors) throw new Error(response.errors.map(e => e.message).join(", "));
-    // Note: we ignore any cart* userErrors in this query (none expected for a query)
     return response.data.node;
   } catch (error) {
     console.error("Fetch products failed:", error);
@@ -103,7 +101,7 @@ export default function Customiser() {
 
   //Angle/View States
   const [angles, setAngles] = useState(prismaData?.angles || []);
-  const [views, setViews] = useState([]); // view labels (from prisma angle.viewName)
+  const [views, setViews] = useState([]);
   const [angleImages, setAngleImages] = useState([]); // angle image urls
   const [selectedAngleIndex, setSelectedAngleIndex] = useState(0); // index of selected angle
   const [selectedAngle, setSelectedAngle] = useState(null); // currently selected angle payload
@@ -164,22 +162,17 @@ export default function Customiser() {
     loadProduct();
   }, [prismaData?.productId, variant]);
 
-// Initialize angles / views / images and default selection when prismaData arrives
 useEffect(() => {
   if (!prismaData || !Array.isArray(prismaData.angles)) return;
 
-  // store raw angle objects too (so we can look up designAreas etc)
   setAngles(prismaData.angles);
 
-  // images
   const urls = prismaData.angles.map(a => a.imageUrl || null);
   setAngleImages(urls);
 
-  // views (use viewName from prisma if available)
   const viewLabels = prismaData.angles.map((a, i) => (a.viewName ? a.viewName : `View ${i + 1}`));
   setViews(viewLabels);
 
-  // default to first angle if present
   if (prismaData.angles.length > 0) {
     const first = prismaData.angles[0];
     setSelectedAngleIndex(0);
@@ -246,7 +239,7 @@ const allTextItems = useMemo(() => {
         type: "text",
         angleIndex: i,
         view: labelForView(views, i),
-        displayId: `angle-${i}-text-${t.id}`, // stable global id if you need it
+        displayId: `angle-${i}-text-${t.id}`,
         name: t.text || "Text",
       });
     });
@@ -272,105 +265,6 @@ const allImageItems = useMemo(() => {
   });
   return out;
 }, [angleDesigns, views]);
-
-function raf() {
-  return new Promise((r) => requestAnimationFrame(r));
-}
-async function waitForFrames(n = 2, extraMs = 0) {
-  for (let i = 0; i < n; i++) await raf();
-  if (extraMs) await new Promise((r) => setTimeout(r, extraMs));
-}
-
-/**
- * Switch angle by index and wait until DesignArea is ready for export.
- * We wait a couple of RAFs so the <img>, bounds, DesignArea and clipPath settle.
- */
-async function switchAngleAndSettle(index) {
-  // Persist current angle's work before switching
-  setAngleDesigns((prev) => ({
-    ...prev,
-    [selectedAngleIndex]: {
-      texts: [...canvasTexts],
-      images: [...canvasImages],
-    },
-  }));
-
-  setSelectedAngleIndex(index);
-
-  // Let React effects run (views -> selectedAngle -> DesignArea mount)
-  await waitForFrames(2, 50);
-
-  // Optional: loop until SVG is present (hard stop guard)
-  const t0 = performance.now();
-  while (
-    (!designAreaRef.current?.getSVG?.() ||
-      !designAreaRef.current.getSVG()) &&
-    performance.now() - t0 < 1500
-  ) {
-    await waitForFrames(1, 10);
-  }
-}
-
-function hasNonZeroSize(svg) {
-  const vb = svg.viewBox && svg.viewBox.baseVal;
-  const w = (svg.width?.baseVal?.value) || (vb?.width) || svg.clientWidth || 0;
-  const h = (svg.height?.baseVal?.value) || (vb?.height) || svg.clientHeight || 0;
-  return w > 0 && h > 0;
-}
-
-async function ensureSVGReady(ref, timeoutMs = 1500) {
-  const t0 = performance.now();
-  while (true) {
-    const svg = ref.current?.getSVG?.();
-    if (svg && hasNonZeroSize(svg)) return;
-    if (performance.now() - t0 > timeoutMs) return; // bail; handleExport now resilient
-    await new Promise((r) => requestAnimationFrame(r));
-  }
-}
-
-async function exportAllAngles({
-  uploadToServer = true,
-  scale = 4,
-  designId = `design-${Date.now()}`,
-} = {}) {
-  if (!angles || angles.length === 0) return [];
-
-  const originalIndex = selectedAngleIndex ?? 0;
-  const urls = [];
-
-  // Start from angle 0 (as requested)
-  for (let i = 0; i < angles.length; i++) {
-    await switchAngleAndSettle(i);
-
-    // Compose a stable filename: <designId>-angle-<i+1>.png
-    const filename = `${designId}-angle-${String(i + 1).padStart(2, "0")}.png`;
-
-    // Ensure the SVG is there
-    const svg = designAreaRef.current?.getSVG?.();
-    if (!svg) {
-      console.warn("SVG not ready for angle", i);
-      continue;
-    }
-    await ensureSVGReady(designAreaRef);
-    try {
-      const { url } =
-        (await handleExport(designAreaRef, { uploadToServer: true, scale: 4, filename })) || {};
-      if (uploadToServer && url) urls.push(url);
-    } catch (e) {
-      console.error("Export failed for angle", i, e);
-    }
-
-    // Give the browser a breather between heavy renders
-    await waitForFrames(1, 10);
-  }
-
-  // Restore the previously selected angle for the user
-  if (originalIndex !== selectedAngleIndex) {
-    await switchAngleAndSettle(originalIndex);
-  }
-
-  return urls;
-}
 
 
   // Update canvas dimensions on window resize
@@ -422,7 +316,6 @@ async function exportAllAngles({
     }
   };
 
-  // first-time initial snapshot (when the user actually has content)
   useEffect(() => {
     if (
       (canvasTexts.length > 0 || canvasImages.length > 0) &&
@@ -442,7 +335,6 @@ async function exportAllAngles({
     }
   }, [canvasTexts, canvasImages, initialTexts.length, initialImages.length, undoStack.length]);
 
-  // wrappers to ensure toolbar actions push snapshots
   const setCanvasTextsWithComplete = (updater) => {
     setCanvasTexts(prev => {
       const next = typeof updater === "function" ? updater(prev) : updater;
@@ -782,15 +674,6 @@ function handleSelectAngle(index) {
                 displayLayers={displayLayers}
                 allTextItems={allTextItems}
                 allImageItems={allImageItems}
-                prepareExports={async () => {
-                  const designId = `design-${Date.now()}`;
-                  const urls = await exportAllAngles({
-                    uploadToServer: true,
-                    scale: 4,
-                    designId,
-                    });
-                  return { designId, urls };
-                }}
                 />
               )}
             </div>

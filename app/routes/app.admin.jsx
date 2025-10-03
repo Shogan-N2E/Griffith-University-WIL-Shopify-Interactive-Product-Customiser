@@ -21,11 +21,10 @@ import ProductSelector from "../utils/ProductSelector";
 import ImagePopup from "../utils/ImagePopup";
 
 
-// --- map Prisma row -> ProductSelector initial shape
+
 function mapPrismaToSelectorInitial(row) {
-  // row: CustomisableProduct with angles[{ imageUrl, viewName, designAreas[] }]
   const images = (row.angles || []).map((a, i) => {
-    const da = (a.designAreas && a.designAreas[0]) || null; // first area (if multiple)
+    const da = (a.designAreas && a.designAreas[0]) || null;
     let selectionBox = null;
     if (da) {
       if (da.shape === "rectangle") {
@@ -44,18 +43,15 @@ function mapPrismaToSelectorInitial(row) {
   });
 
   return {
-    // ProductSelector expects these:
-    id: row.productId,             // Shopify product GID
-    title: row.itemName,           // Use itemName as title
-    handle: "",                    // (optional; not required for prefill)
-    variantId: row.variantId,      // Shopify variant GID
+    id: row.productId, 
+    title: row.itemName, 
+    handle: "", 
+    variantId: row.variantId, 
     imageUrl: row.imageUrl || (images[0]?.url ?? null),
-    images,                        // [{url, name, selectionBox}]
-    // imageList is fetched client-side (all product images) and merged
+    images, 
   };
 }
 
-// Ensure the request is authenticated with Shopify before rendering
 export const loader = async ({ request }) => {
   await authenticate.admin(request);
 
@@ -109,9 +105,6 @@ function getDesignAreaUpdate(selectionBox) {
   return getDesignAreaCreate(selectionBox);
 }
 
-
-
-//Handles saving/updating a customisable product in Prisma
 export const action = async ({ request }) => {
   await authenticate.admin(request);
   const formData = await request.formData();
@@ -122,7 +115,7 @@ export const action = async ({ request }) => {
   }
 
   const baseRaw = formData.get("base");
-  const idsRaw  = formData.get("variantIds"); // may be "[]", "", or null
+  const idsRaw  = formData.get("variantIds");
 
   if (!baseRaw) {
     return json({ success: false, error: "Missing base payload" }, { status: 400 });
@@ -182,7 +175,6 @@ export const action = async ({ request }) => {
     });
   }
 
-  // Done → go back to the index list
   return redirect("/app");
 };
 
@@ -190,7 +182,7 @@ export const action = async ({ request }) => {
 export default function Admin() {
   const { initial } = useLoaderData();
   const [customisableProduct, setCustomisableProduct] = useState(null);
-  const [bulkTargets, setBulkTargets] = useState([]); // [{ id, label }]
+  const [bulkTargets, setBulkTargets] = useState([]);
   const fetcher = useFetcher();
   const bulkFetcher = useFetcher();
 
@@ -200,7 +192,7 @@ export default function Admin() {
       type: "product",
       action: "select",
       multiple: true,
-      showVariants: true, // if supported in your environment
+      showVariants: true,
     });
 
     if (!Array.isArray(picked) || picked.length === 0) {
@@ -258,7 +250,6 @@ export default function Admin() {
                   Select a product to make it customisable.
                 </Text>
 
-                {/* Pass INITIAL here */}
                 <ProductSelector
                   onSelect={setCustomisableProduct}
                   initial={initial || null}
@@ -362,7 +353,6 @@ export default function Admin() {
                             : "Select variants…"}
                         </Button>
 
-                        {/* ONE unified submit: Save if none selected, else Apply to N */}
                         <Form method="post">
                           <input type="hidden" name="_action" value="saveUnified" />
                           <input

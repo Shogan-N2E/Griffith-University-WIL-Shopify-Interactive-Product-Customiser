@@ -9,7 +9,6 @@ const CORS_HEADERS = {
 };
 
 export async function loader({ params, request }) {
-  // Handle OPTIONS if a preflight hits this route
   if (request.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: CORS_HEADERS });
   }

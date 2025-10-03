@@ -1,5 +1,4 @@
-// utils/ShapeMask.jsx
-import React, { useId, memo } from "react";
+import { useId, memo } from "react";
 import calculateStarPoints from "./CalculateStar";
 
 /**
@@ -26,7 +25,6 @@ function getBounds(designArea, imageDims) {
     return { x: cx - rx, y: cy - ry, w: rx * 2, h: ry * 2 };
   }
 
-  // star uses rOuter in terms of image width in your code
   if (designArea.shape === "star") {
     const rOuter = designArea.rOuter * width;
     const cx = designArea.cx * width;
@@ -56,11 +54,11 @@ function ShapeElement({ shape, designArea, imageDims, outlineProps = {} }) {
     return <ellipse cx={cx} cy={cy} rx={rx} ry={ry} {...outlineProps} />;
   }
 
-  // star
+
   const cx = designArea.cx * width;
   const cy = designArea.cy * height;
   const rOuter = designArea.rOuter * width;
-  const rInner = designArea.rInner * width; // keep same ratio you used
+  const rInner = designArea.rInner * width;
   const pts = calculateStarPoints(cx, cy, rOuter, rInner, designArea.points || 5);
   return <polygon points={pts} {...outlineProps} />;
 }
@@ -96,7 +94,7 @@ const ShapeMaskSVG = memo(function ShapeMaskSVG({
         top: 0,
         left: 0,
         zIndex: 20,
-        pointerEvents: "none", // allow inner foreignObject to receive events explicitly
+        pointerEvents: "none",
       }}
     >
       <defs>
@@ -109,7 +107,6 @@ const ShapeMaskSVG = memo(function ShapeMaskSVG({
         </clipPath>
       </defs>
 
-      {/* Optional preview outline */}
       {showOutline && (
         <ShapeElement
           shape={designArea.shape}
@@ -124,16 +121,14 @@ const ShapeMaskSVG = memo(function ShapeMaskSVG({
         />
       )}
 
-      {/* The masked, interactive content */}
       <foreignObject
         x={bounds.x}
         y={bounds.y}
         width={bounds.w}
         height={bounds.h}
         clipPath={`url(#${clipId})`}
-        style={{ pointerEvents: "auto" }} // <-- allow drag/selection inside
+        style={{ pointerEvents: "auto" }} 
       >
-        {/* Required XHTML namespace for content in foreignObject */}
         <div xmlns="http://www.w3.org/1999/xhtml" style={{ width: "100%", height: "100%" }}>
           {children}
         </div>

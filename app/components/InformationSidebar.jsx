@@ -15,7 +15,6 @@ export default function InformationSidebar({
   const [addons, setAddons] = useState({ text: null, image: null });
   const [loadingAddons, setLoadingAddons] = useState(false);
 
-  // NEW: detect embed mode safely (no SSR warnings)
   const [isEmbedded, setIsEmbedded] = useState(false);
   useEffect(() => {
     try {
@@ -28,7 +27,6 @@ export default function InformationSidebar({
     }
   }, []);
 
-  // fetch add-ons by title
   useEffect(() => {
     let mounted = true;
     (async () => {
@@ -182,21 +180,18 @@ export default function InformationSidebar({
           <span className="text-xl font-bold text-gray-900">${orderSubtotal}</span>
         </div>
 
+      {isEmbedded && (
         <div className="flex gap-4 justify-around">
           <AddToCartButton
             variantId={variant}
             quantity={parseInt(quantity, 10)}
-            layers={displayLayers}
+            layers={[...textLayers, ...imageLayers]}
             addonTextVariantId={addons.text?.variantId || null}
             addonImageVariantId={addons.image?.variantId || null}
             onBeforeAdd={prepareExports}
           />
-
-
-          {!isEmbedded && (
-            <CheckoutButton />
-          )}
         </div>
+        )}
       </div>
     </div>
   );

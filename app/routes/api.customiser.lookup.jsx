@@ -1,8 +1,7 @@
-// app/routes/api.customiser.lookup.jsx
 import { json } from "@remix-run/node";
 import prisma from "../db.server";
 
-// Lightweight CORS for simple GET
+
 function corsHeaders(request) {
   const origin = request.headers.get("Origin") || "*";
   return {

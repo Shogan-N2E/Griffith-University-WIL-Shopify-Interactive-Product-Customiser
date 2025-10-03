@@ -139,7 +139,7 @@ export default function LayerPanel({
                     )}
                   </span>
 
-                  {/* Toggle layer visibility (eye / blocked icon) */}
+                  {/* Toggle layer visibility */}
                   <button
                     type="button"
                     className="focus:outline-none flex-shrink-0"
@@ -155,11 +155,6 @@ export default function LayerPanel({
             })}
           </div>
         )}
-      <button
-        onClick={() => handleExport(designAreaRef, 24, true)}
-      >
-        Export PNG
-      </button>
       </div>
     </div>
   );

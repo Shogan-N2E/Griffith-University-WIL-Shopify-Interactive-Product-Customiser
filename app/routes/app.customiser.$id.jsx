@@ -22,7 +22,6 @@ import { handleToolbarFlipHorizontal } from "../components/ToolbarActions/Toolba
 import { handleToolbarFlipVertical } from "../components/ToolbarActions/ToolbarFlipVertical";
 
 export const headers = () => ({
-  // Allow being iframed by the storefront
   "Content-Security-Policy":
     "frame-ancestors https://*.myshopify.com https://*.shopify.com 'self';",
 });
@@ -79,7 +78,6 @@ async function fetchProduct(productId) {
     const response = await StorefrontFetch(query, { id: productId });
     if (!response) throw new Error("No response from StorefrontFetch");
     if (response.errors) throw new Error(response.errors.map(e => e.message).join(", "));
-    // Note: we ignore any cart* userErrors in this query (none expected for a query)
     return response.data.node;
   } catch (error) {
     console.error("Fetch products failed:", error);
@@ -103,7 +101,7 @@ export default function Customiser() {
 
   //Angle/View States
   const [angles, setAngles] = useState(prismaData?.angles || []);
-  const [views, setViews] = useState([]); // view labels (from prisma angle.viewName)
+  const [views, setViews] = useState([]); // view labels
   const [angleImages, setAngleImages] = useState([]); // angle image urls
   const [selectedAngleIndex, setSelectedAngleIndex] = useState(0); // index of selected angle
   const [selectedAngle, setSelectedAngle] = useState(null); // currently selected angle payload
@@ -246,7 +244,7 @@ const allTextItems = useMemo(() => {
         type: "text",
         angleIndex: i,
         view: labelForView(views, i),
-        displayId: `angle-${i}-text-${t.id}`, // stable global id if you need it
+        displayId: `angle-${i}-text-${t.id}`,
         name: t.text || "Text",
       });
     });
@@ -300,7 +298,6 @@ async function switchAngleAndSettle(index) {
   // Let React effects run (views -> selectedAngle -> DesignArea mount)
   await waitForFrames(2, 50);
 
-  // Optional: loop until SVG is present (hard stop guard)
   const t0 = performance.now();
   while (
     (!designAreaRef.current?.getSVG?.() ||
@@ -323,7 +320,7 @@ async function ensureSVGReady(ref, timeoutMs = 1500) {
   while (true) {
     const svg = ref.current?.getSVG?.();
     if (svg && hasNonZeroSize(svg)) return;
-    if (performance.now() - t0 > timeoutMs) return; // bail; handleExport now resilient
+    if (performance.now() - t0 > timeoutMs) return;
     await new Promise((r) => requestAnimationFrame(r));
   }
 }
@@ -338,11 +335,10 @@ async function exportAllAngles({
   const originalIndex = selectedAngleIndex ?? 0;
   const urls = [];
 
-  // Start from angle 0 (as requested)
   for (let i = 0; i < angles.length; i++) {
     await switchAngleAndSettle(i);
 
-    // Compose a stable filename: <designId>-angle-<i+1>.png
+    // Compose a stable filename
     const filename = `${designId}-angle-${String(i + 1).padStart(2, "0")}.png`;
 
     // Ensure the SVG is there
@@ -360,7 +356,6 @@ async function exportAllAngles({
       console.error("Export failed for angle", i, e);
     }
 
-    // Give the browser a breather between heavy renders
     await waitForFrames(1, 10);
   }
 

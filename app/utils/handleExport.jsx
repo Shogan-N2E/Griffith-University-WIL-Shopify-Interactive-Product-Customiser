@@ -64,7 +64,6 @@ function resolveSVGSize(svgEl) {
 
 /**
  * Export the current DesignArea SVG to PNG.
- * Usage: await handleExport(designAreaRef, { scale:4, uploadToServer:true, filename:"my.png" })
  */
 export default async function handleExport(designAreaRef, opts = {}) {
   const {

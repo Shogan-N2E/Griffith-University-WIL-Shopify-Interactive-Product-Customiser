@@ -78,17 +78,17 @@ export default function ProductSelector({ onSelect, initial }) {
         handle: initial.handle || "",
         variantId: initial.variantId || null,
         imageUrl: initial.imageUrl || initial.images?.[0]?.url || null,
-        imageList: [], // will fetch below
+        imageList: [],
       };
       if (!isMounted) return;
       setProduct(base);
       setImages(initial.images || []);
 
-      // Fetch all images from Shopify for the modal (so admin can add more angles)
+      // Fetch all images from Shopify for the modal (so designer can add more angles)
       try {
         const all = await fetchImages(initial.id);
         if (!isMounted) return;
-        // Store the full list; the modal UI will let the user pick which to add
+        // Store the full list; the modal UI will let the designer pick which to add
         setProduct((prev) => ({ ...(prev || base), imageList: all }));
       } catch (e) {
         console.error("Failed to fetch images for initial product", e);
@@ -99,7 +99,7 @@ export default function ProductSelector({ onSelect, initial }) {
         onSelect({
           ...base,
           images: initial.images || [],
-          imageList: undefined, // parent doesn’t need this right now
+          imageList: undefined,
         });
       }
     }
@@ -131,7 +131,7 @@ export default function ProductSelector({ onSelect, initial }) {
 
       let allImages = [];
       try {
-        allImages = await fetchImages(id); // <-- await here
+        allImages = await fetchImages(id);
       } catch (err) {
         console.error("Failed to fetch all images", err);
       }

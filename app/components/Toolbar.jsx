@@ -12,7 +12,6 @@ import {
   Copy,
 } from "lucide-react";
 
-// Inline helper: generic icon button with tooltip
 function ToolbarButton({ icon: Icon, label, onClick, disabled = false }) {
   return (
     <div className="relative flex flex-col items-center group">
@@ -34,7 +33,6 @@ function ToolbarButton({ icon: Icon, label, onClick, disabled = false }) {
   );
 }
 
-// Inline helper: divider
 function Divider() {
   return <div className="h-6 w-px bg-gray-300 mx-2" />;
 }

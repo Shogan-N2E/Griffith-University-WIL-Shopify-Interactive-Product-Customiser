@@ -1,4 +1,3 @@
-// ToolbarZoom.js
 // Function for Zoom In/Out from the toolbar
 
 export function handleToolbarZoom({ designAreaRef, zoom, setZoom, delta, minZoom = 0.5, maxZoom = 2 }) {

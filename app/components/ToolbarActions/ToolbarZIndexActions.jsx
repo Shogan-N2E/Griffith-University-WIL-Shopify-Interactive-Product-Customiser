@@ -3,14 +3,14 @@ import React from 'react';
 const ToolbarZIndexActions = ({ selectedElement, onBringToFront, onSendToBack }) => {
   // Handlers for bringing to front and sending to back
   const bringToFront = () => {
-  // Bring to Front button clicked (debug log removed)
+  // Bring to Front button clicked
     if (selectedElement) {
       onBringToFront(selectedElement.id, selectedElement.type);
     }
   };
 
   const sendToBack = () => {
-    // Send to Back button clicked (debug log removed)
+    // Send to Back button clicked
     if (selectedElement) {
       onSendToBack(selectedElement.id, selectedElement.type);
     }

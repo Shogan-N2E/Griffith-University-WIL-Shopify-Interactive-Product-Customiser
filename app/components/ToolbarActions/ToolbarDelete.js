@@ -1,5 +1,3 @@
-// components/ToolbarActions/ToolbarDelete.js
-
 /**
  * Deletes the selected layer and selects a sensible next layer.
  */

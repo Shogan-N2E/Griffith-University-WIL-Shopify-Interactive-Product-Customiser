@@ -16,7 +16,6 @@ export async function loader({ request }) {
   const embed = url.searchParams.get("embed");
   const bypass = url.searchParams.get("ngrok-skip-browser-warning");
 
-  // If no variantId provided, just show the friendly page
   if (!variantId) {
     return json(
       {
@@ -29,14 +28,12 @@ export async function loader({ request }) {
     );
   }
 
-  // Look up the mapping
   const row = await prisma.customisableProduct.findUnique({
     where: { variantId },
     select: { id: true },
   });
 
   if (row) {
-    // build redirect URL to the real customiser
     const qs = new URLSearchParams();
     if (embed) qs.set("embed", "1");
     if (bypass) qs.set("ngrok-skip-browser-warning", bypass);
@@ -47,7 +44,6 @@ export async function loader({ request }) {
     );
   }
 
-  // Not found → render friendly fallback
   return json(
     {
       found: false,
@@ -62,10 +58,8 @@ export async function loader({ request }) {
 export default function ResolvePage() {
   const data = useLoaderData();
 
-  // If this component renders, we're in the "not found" path
   const onClose = () => {
     try {
-      // your embed.js listens for this and closes the modal
       window.parent?.postMessage("close-customiser", "*");
     } catch {}
   };

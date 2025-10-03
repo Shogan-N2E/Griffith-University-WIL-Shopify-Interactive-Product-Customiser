@@ -5,8 +5,8 @@
 export function handleToolbarRevert({
   selectedLayerId,
   designAreaRef,
-  setCanvasTexts,   // pass setCanvasTextsWithComplete from route
-  setCanvasImages,  // pass setCanvasImagesWithComplete from route
+  setCanvasTexts,
+  setCanvasImages,
   initialTexts,
   initialImages,
 }) {
@@ -23,15 +23,14 @@ export function handleToolbarRevert({
       return;
     }
 
-    // Avoid reviving isEditing=true on revert
     const sanitizedInitial = { ...initial, isEditing: false };
 
-    // Update parent state (your *WithComplete wrappers* will also push an undo snapshot)
+    // Update parent state
     setCanvasTexts(prev =>
       prev.map(t => (String(t.id) === String(idKey) ? { ...sanitizedInitial } : t))
     );
 
-    // Keep selection consistent (optional)
+    // Keep selection consistent
     designAreaRef?.current?.selectTextFromLayer?.(idKey);
     return;
   }
@@ -47,7 +46,7 @@ export function handleToolbarRevert({
       prev.map(img => (String(img.id) === String(idKey) ? { ...initial } : img))
     );
 
-    // Keep selection consistent (optional)
+    // Keep selection consistent
     designAreaRef?.current?.selectImageFromLayer?.(idKey);
   }
 }

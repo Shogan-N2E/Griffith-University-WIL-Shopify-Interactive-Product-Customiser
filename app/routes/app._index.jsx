@@ -16,17 +16,17 @@ const domain = import.meta.env.VITE_SHOPIFY_APP_URL;
 const newProductUrl = `https://admin.shopify.com/store/${domain.split(".")[0]}/products/new`;
 
 export async function loader() {
-  const products = await getProducts(); // ideally already ordered by createdAt DESC
-  // If not ordered, you can sort: products.sort((a,b)=> new Date(b.createdAt)-new Date(a.createdAt));
+  const products = await getProducts(); 
+
 
 const seen = new Set();
 const filtered = [];
 
 for (const p of products) {
-  const key = Math.floor(new Date(p.createdAt).getTime() / 1000); // per second
+  const key = Math.floor(new Date(p.createdAt).getTime() / 1000); 
   if (!seen.has(key)) {
     seen.add(key);
-    filtered.push(p); // keeps the first item for that second
+    filtered.push(p);
   }
 }
 
@@ -52,12 +52,11 @@ if (actionType === "deleteProduct") {
 
   if (!base) return { success: false, error: "Not found" };
 
-  // Compute the [start, end) window for that exact second (UTC)
+  // Compute the [start, end) window for that exact second
   const start = new Date(Math.floor(base.createdAt.getTime() / 1000) * 1000);
   const end = new Date(start.getTime() + 1000);
 
   // Delete everything created in that same second
-  // (angles/designAreas will cascade if your schema uses onDelete: Cascade)
   const result = await prisma.customisableProduct.deleteMany({
     where: { createdAt: { gte: start, lt: end } },
   });
@@ -69,7 +68,6 @@ if (actionType === "deleteProduct") {
   return { success: false };
 }
 
-// Small child component so we can use a hook without breaking ResourceList's requirement
 function DeleteProductButton({ productId }) {
   const fetcher = useFetcher();
   const isThisSubmitting =
@@ -101,13 +99,13 @@ export default function AdminApp() {
       title="Customisable Products"
       primaryAction={{
         content: "Create Customisable Product",
-        url: "/app/admin", // keep embedded; no `external: true`
+        url: "/app/admin", 
       }}
       secondaryActions={[
         {
           content: "Add New Product",
           onAction: () => {
-            window.open(newProductUrl, "_top"); // this one should be external
+            window.open(newProductUrl, "_top");
           },
         },
       ]}
@@ -133,13 +131,13 @@ export default function AdminApp() {
                   <h3 className="mb-2 font-semibold">{product.itemName}</h3>
 
                   <div className="flex justify-between w-full">
-                    {/* Preview (stays inside app) */}
+                    {/* Preview */}
                     <Button url={`/app/customiser/${product.id}`}
                             onClick={(e) => e.stopPropagation()}>
                       Preview
                     </Button>
 
-                    {/* Edit (pre-fills designer) */}
+                    {/* Edit */}
                     <Button
                       url={`/app/admin?editId=${product.id}`}
                       onClick={(e) => e.stopPropagation()}

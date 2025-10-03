@@ -1,6 +1,5 @@
-// AddToCartButton.jsx (customiser app)
 import { useState } from "react";
-import StorefrontFetch from "./ShopifyFetch_Storefront"; // keep for non-embed fallback
+import StorefrontFetch from "./ShopifyFetch_Storefront"; 
 
 export default function AddToCartButton({
   variantId,
@@ -37,7 +36,7 @@ export default function AddToCartButton({
       const imageCount = imageLayers.length;
       const q = Math.max(1, parseInt(quantity, 10) || 1);
 
-      // 1) PREPARE EXPORTS (runs your multi-angle export and returns { designId, urls })
+      // Multi-angle export
      let designId = `design-${Date.now()}`;
      let urls = [];
      if (typeof onBeforeAdd === "function") {
@@ -51,22 +50,18 @@ export default function AddToCartButton({
        }
      }
 
-     // Build safe per-angle properties. Shopify limits per value (~255 chars),
-     // so we store one property per URL: "Design URL 01", "Design URL 02", ...
      const urlProps = urls.reduce((acc, u, i) => {
        const key = `Design URL ${String(i + 1).padStart(2, "0")}`;
        acc[key] = u;
        return acc;
      }, {});
-     // Optional: short summary too
      const summaryProp =
        urls.length > 0 ? { "Design Images": `${urls.length} image(s)` } : {};
 
       if (isEmbedded) {
-        // Build AJAX-cart-compatible payload (numeric variant IDs  properties)
         const items = [];
 
-        // Main product
+        // Main product Add
         items.push({
           id: gidToNumeric(variantId),
           quantity: q,
@@ -78,7 +73,7 @@ export default function AddToCartButton({
           },
         });
 
-        // Aggregate add-ons (cleaner cart). If you prefer one line per layer, push one per layer instead.
+        // Aggregate add-ons to cart.
         if (addonTextVariantId && textCount > 0) {
           items.push({
             id: gidToNumeric(addonTextVariantId),
@@ -100,7 +95,7 @@ export default function AddToCartButton({
           "*"
         );
 
-        // Optional: close the modal from here too
+        // Close the modal
         window.top.postMessage({ source: "customiser", type: "CLOSE" }, "*");
 
         setShowPopup(true);
@@ -109,9 +104,6 @@ export default function AddToCartButton({
         return;
       }
 
-      // ---- Non-embed fallback (your current Storefront API flow) ----
-      // ... keep your addToCart(cartId, lines)  ensureCart() code here ...
-      // setShowPopup(true); etc.
     } catch (e) {
       console.error("Add to cart failed:", e);
       setError(e?.message || "Failed to add to cart");

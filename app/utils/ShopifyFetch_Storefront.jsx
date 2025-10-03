@@ -77,9 +77,6 @@ export async function fetchAddonVariantByTitle(title) {
   }
 }
 
-/**
- * Convenience: fetch both add-ons.
- */
 export async function fetchAddons() {
   const [text, image] = await Promise.all([
     fetchAddonVariantByTitle("ADD-ON: Text"),
