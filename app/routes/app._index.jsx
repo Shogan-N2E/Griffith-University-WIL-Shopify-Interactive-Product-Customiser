@@ -11,6 +11,7 @@ import {
   ResourceItem,
   Thumbnail,
 } from "@shopify/polaris";
+import { TitleBar } from "@shopify/app-bridge-react";
 
 // LOADER: Generate Shopify new product URL
 const domain = import.meta.env.VITE_SHOPIFY_APP_URL;
@@ -90,6 +91,7 @@ export default function AdminApp() {
 
   return (
     <Page
+
       title="Customisable Products"
       primaryAction={{
         content: "Create Customisable Product",
@@ -102,6 +104,8 @@ export default function AdminApp() {
         },
       ]}
     >
+      <TitleBar title="Interactive Product Customiser Admin Interface" />
+
       <Layout>
         <Layout.Section>
           <ResourceList
