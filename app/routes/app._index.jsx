@@ -12,65 +12,58 @@ import {
   Thumbnail,
 } from "@shopify/polaris";
 
+// LOADER: Generate Shopify new product URL
 const domain = import.meta.env.VITE_SHOPIFY_APP_URL;
 const newProductUrl = `https://admin.shopify.com/store/${domain.split(".")[0]}/products/new`;
 
+// Fetch products and filter duplicates by creation timestamp (per second)
 export async function loader() {
-  const products = await getProducts(); 
+  const products = await getProducts();
+  const seenTimestamps = new Set();
+  const filteredProducts = products.filter((product) => {
+    const timestampSec = Math.floor(new Date(product.createdAt).getTime() / 1000);
+    if (seenTimestamps.has(timestampSec)) return false;
+    seenTimestamps.add(timestampSec);
+    return true;
+  });
 
-
-const seen = new Set();
-const filtered = [];
-
-for (const p of products) {
-  const key = Math.floor(new Date(p.createdAt).getTime() / 1000); 
-  if (!seen.has(key)) {
-    seen.add(key);
-    filtered.push(p);
-  }
+  return { products: filteredProducts };
 }
 
-return { products: filtered };
-}
-
+// ACTION: Handle admin actions (delete product)
 export async function action({ request }) {
   await authenticate.admin(request);
 
   const formData = await request.formData();
   const actionType = formData.get("_action");
 
-// Deletes an entry (and all others created in the same second)
-if (actionType === "deleteProduct") {
-  const id = Number(formData.get("id"));
-  if (!id) return { success: false, error: "Missing id" };
+  if (actionType === "deleteProduct") {
+    const id = Number(formData.get("id"));
+    if (!id) return { success: false, error: "Missing product ID" };
 
-  // Find the row to get its createdAt
-  const base = await prisma.customisableProduct.findUnique({
-    where: { id },
-    select: { createdAt: true },
-  });
+    const product = await prisma.customisableProduct.findUnique({
+      where: { id },
+      select: { createdAt: true },
+    });
 
-  if (!base) return { success: false, error: "Not found" };
+    if (!product) return { success: false, error: "Product not found" };
 
-  // Compute the [start, end) window for that exact second
-  const start = new Date(Math.floor(base.createdAt.getTime() / 1000) * 1000);
-  const end = new Date(start.getTime() + 1000);
+    const start = new Date(Math.floor(product.createdAt.getTime() / 1000) * 1000);
+    const end = new Date(start.getTime() + 1000);
 
-  // Delete everything created in that same second
-  const result = await prisma.customisableProduct.deleteMany({
-    where: { createdAt: { gte: start, lt: end } },
-  });
+    const result = await prisma.customisableProduct.deleteMany({
+      where: { createdAt: { gte: start, lt: end } },
+    });
 
-  return { success: true, deleted: result.count };
-}
-
+    return { success: true, deleted: result.count };
+  }
 
   return { success: false };
 }
 
 function DeleteProductButton({ productId }) {
   const fetcher = useFetcher();
-  const isThisSubmitting =
+  const isSubmitting =
     fetcher.state === "submitting" &&
     fetcher.submission?.formData.get("id") === String(productId);
 
@@ -83,14 +76,15 @@ function DeleteProductButton({ productId }) {
         variant="plain"
         tone="critical"
         submit
-        disabled={isThisSubmitting}
+        disabled={isSubmitting}
       >
-        {isThisSubmitting ? "Deleting..." : "Delete"}
+        {isSubmitting ? "Deleting..." : "Delete"}
       </Button>
     </fetcher.Form>
   );
 }
 
+// MAIN COMPONENT
 export default function AdminApp() {
   const { products } = useLoaderData();
 
@@ -99,14 +93,12 @@ export default function AdminApp() {
       title="Customisable Products"
       primaryAction={{
         content: "Create Customisable Product",
-        url: "/app/admin", 
+        url: "/app/admin",
       }}
       secondaryActions={[
         {
           content: "Add New Product",
-          onAction: () => {
-            window.open(newProductUrl, "_top");
-          },
+          onAction: () => window.open(newProductUrl, "_top"),
         },
       ]}
     >
@@ -129,23 +121,16 @@ export default function AdminApp() {
                   }
                 >
                   <h3 className="mb-2 font-semibold">{product.itemName}</h3>
-
                   <div className="flex justify-between w-full">
-                    {/* Preview */}
-                    <Button url={`/app/customiser/${product.id}`}
-                            onClick={(e) => e.stopPropagation()}>
-                      Preview
-                    </Button>
-
-                    {/* Edit */}
-                    <Button
-                      url={`/app/admin?editId=${product.id}`}
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      Edit
-                    </Button>
-
-                    {/* Delete */}
+                    <div className="flex gap-2">
+                      <Button url={`/app/customiser/${product.id}`} onClick={(e) => e.stopPropagation()}>
+                        Preview
+                      </Button>
+                      <Button
+                        url={`/app/admin?editId=${product.id}`} onClick={(e) => e.stopPropagation()}>
+                        Edit
+                      </Button>
+                    </div>
                     <DeleteProductButton productId={product.id} />
                   </div>
                 </ResourceItem>
