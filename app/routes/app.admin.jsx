@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import {
   Page,
   BlockStack,
@@ -9,32 +9,43 @@ import {
   Button,
   Banner,
   EmptyState,
-  Divider,
 } from "@shopify/polaris";
-import { XIcon } from "@shopify/polaris-icons";
 import { TitleBar } from "@shopify/app-bridge-react";
 import { useFetcher, useLoaderData, Form } from "@remix-run/react";
 import { json, redirect } from "@remix-run/node";
+
 import { authenticate } from "../shopify.server";
 import prisma from "../db.server";
 import ProductSelector from "../utils/ProductSelector";
 import ImagePopup from "../utils/ImagePopup";
 
-
-
+// Map Prisma row to ProductSelector initial value
 function mapPrismaToSelectorInitial(row) {
   const images = (row.angles || []).map((a, i) => {
-    const da = (a.designAreas && a.designAreas[0]) || null;
+    const da = a.designAreas?.[0] ?? null;
+
     let selectionBox = null;
     if (da) {
-      if (da.shape === "rectangle") {
-        selectionBox = { shape: "rectangle", x: da.x, y: da.y, width: da.w, height: da.h };
-      } else if (da.shape === "ellipse") {
-        selectionBox = { shape: "ellipse", cx: da.cx, cy: da.cy, rx: da.rx, ry: da.ry };
-      } else if (da.shape === "star") {
-        selectionBox = { shape: "star", cx: da.cx, cy: da.cy, rOuter: da.rOuter, rInner: da.rInner, points: da.points };
+      switch (da.shape) {
+        case "rectangle":
+          selectionBox = { shape: "rectangle", x: da.x, y: da.y, width: da.w, height: da.h };
+          break;
+        case "ellipse":
+          selectionBox = { shape: "ellipse", cx: da.cx, cy: da.cy, rx: da.rx, ry: da.ry };
+          break;
+        case "star":
+          selectionBox = {
+            shape: "star",
+            cx: da.cx,
+            cy: da.cy,
+            rOuter: da.rOuter,
+            rInner: da.rInner,
+            points: da.points,
+          };
+          break;
       }
     }
+
     return {
       url: a.imageUrl,
       name: a.viewName || `View ${i + 1}`,
@@ -43,15 +54,17 @@ function mapPrismaToSelectorInitial(row) {
   });
 
   return {
-    id: row.productId, 
-    title: row.itemName, 
-    handle: "", 
-    variantId: row.variantId, 
+    id: row.productId,
+    title: row.itemName,
+    handle: "",
+    variantId: row.variantId,
     imageUrl: row.imageUrl || (images[0]?.url ?? null),
-    images, 
+    images,
   };
 }
 
+
+// LOADER: fetch product for editing if editId is present
 export const loader = async ({ request }) => {
   await authenticate.admin(request);
 
@@ -71,40 +84,30 @@ export const loader = async ({ request }) => {
 };
 
 
-// Sets design area dimensions based on shape selection.
-function getDesignAreaCreate(selectionBox) {
-  if (selectionBox.shape === "rectangle") {
-    return {
-      shape: "rectangle",
-      x: selectionBox.x,
-      y: selectionBox.y,
-      w: selectionBox.width,
-      h: selectionBox.height,
-    };
-  } else if (selectionBox.shape === "ellipse") {
-    return {
-      shape: "ellipse",
-      cx: selectionBox.cx,
-      cy: selectionBox.cy,
-      rx: selectionBox.rx,
-      ry: selectionBox.ry,
-    };
-  } else if (selectionBox.shape === "star") {
-    return {
-      shape: "star",
-      cx: selectionBox.cx,
-      cy: selectionBox.cy,
-      rOuter: selectionBox.rOuter,
-      rInner: selectionBox.rInner,
-      points: selectionBox.points,
-    };
+// Normalises selectionBox into design area format for Prisma
+function formatDesignArea(selectionBox) {
+  if (!selectionBox) return null;
+
+  switch (selectionBox.shape) {
+    case "rectangle":
+      return { shape: "rectangle", x: selectionBox.x, y: selectionBox.y, w: selectionBox.width, h: selectionBox.height };
+    case "ellipse":
+      return { shape: "ellipse", cx: selectionBox.cx, cy: selectionBox.cy, rx: selectionBox.rx, ry: selectionBox.ry };
+    case "star":
+      return {
+        shape: "star",
+        cx: selectionBox.cx,
+        cy: selectionBox.cy,
+        rOuter: selectionBox.rOuter,
+        rInner: selectionBox.rInner,
+        points: selectionBox.points,
+      };
+    default:
+      return null;
   }
 }
 
-function getDesignAreaUpdate(selectionBox) {
-  return getDesignAreaCreate(selectionBox);
-}
-
+// ACTION: save or update product + variants with design areas
 export const action = async ({ request }) => {
   await authenticate.admin(request);
   const formData = await request.formData();
@@ -115,34 +118,19 @@ export const action = async ({ request }) => {
   }
 
   const baseRaw = formData.get("base");
-  const idsRaw  = formData.get("variantIds");
-
   if (!baseRaw) {
     return json({ success: false, error: "Missing base payload" }, { status: 400 });
   }
 
   const base = JSON.parse(baseRaw);
-  const ids  = idsRaw ? JSON.parse(idsRaw) : [];
+  const idsRaw = formData.get("variantIds");
+  const ids = idsRaw ? JSON.parse(idsRaw) : [];
   const variantIds = Array.isArray(ids) && ids.length > 0 ? ids : [base.variantId];
 
   const imagesWithAreas = base.images?.filter((img) => img.selectionBox);
   if (!imagesWithAreas?.length) {
     return json({ success: false, error: "Each view must have a design area." }, { status: 400 });
   }
-
-  const makeArea = (selectionBox) => {
-    if (!selectionBox) return null;
-    if (selectionBox.shape === "rectangle") {
-      return { shape: "rectangle", x: selectionBox.x, y: selectionBox.y, w: selectionBox.width, h: selectionBox.height };
-    }
-    if (selectionBox.shape === "ellipse") {
-      return { shape: "ellipse", cx: selectionBox.cx, cy: selectionBox.cy, rx: selectionBox.rx, ry: selectionBox.ry };
-    }
-    if (selectionBox.shape === "star") {
-      return { shape: "star", cx: selectionBox.cx, cy: selectionBox.cy, rOuter: selectionBox.rOuter, rInner: selectionBox.rInner, points: selectionBox.points };
-    }
-    return null;
-  };
 
   for (const vId of variantIds) {
     await prisma.customisableProduct.upsert({
@@ -155,7 +143,7 @@ export const action = async ({ request }) => {
           create: imagesWithAreas.map((img) => ({
             imageUrl: img.url,
             viewName: img.name,
-            designAreas: { create: makeArea(img.selectionBox) },
+            designAreas: { create: formatDesignArea(img.selectionBox) },
           })),
         },
       },
@@ -168,7 +156,7 @@ export const action = async ({ request }) => {
           create: imagesWithAreas.map((img) => ({
             imageUrl: img.url,
             viewName: img.name,
-            designAreas: { create: makeArea(img.selectionBox) },
+            designAreas: { create: formatDesignArea(img.selectionBox) },
           })),
         },
       },
@@ -178,13 +166,13 @@ export const action = async ({ request }) => {
   return redirect("/app");
 };
 
-// Main display component
-export default function Admin() {
+
+// MAIN COMPONENT
+export default function Designer() {
   const { initial } = useLoaderData();
   const [customisableProduct, setCustomisableProduct] = useState(null);
   const [bulkTargets, setBulkTargets] = useState([]);
   const fetcher = useFetcher();
-  const bulkFetcher = useFetcher();
 
   async function openVariantPicker() {
     if (!window.shopify) return;
@@ -202,6 +190,7 @@ export default function Admin() {
 
     const seen = new Set();
     const targets = [];
+
     for (const item of picked) {
       const productTitle = item?.title || item?.name || "Product";
 
@@ -209,18 +198,15 @@ export default function Admin() {
         for (const v of item.variants) {
           if (!v?.id || seen.has(v.id)) continue;
           seen.add(v.id);
-          const label = `${productTitle} — ${v.title || "Variant"}`;
-          targets.push({ id: v.id, label });
+          targets.push({ id: v.id, label: `${productTitle} — ${v.title || "Variant"}` });
         }
         continue;
       }
 
-      if (item?.id?.includes("ProductVariant")) {
-        if (seen.has(item.id)) continue;
+      if (item?.id?.includes("ProductVariant") && !seen.has(item.id)) {
         seen.add(item.id);
         const gidTail = item.id.split("/").pop();
-        const label = `${productTitle} — ${item.title || `Variant ${gidTail}`}`;
-        targets.push({ id: item.id, label });
+        targets.push({ id: item.id, label: `${productTitle} — ${item.title || `Variant ${gidTail}`}` });
       }
     }
 
@@ -232,8 +218,7 @@ export default function Admin() {
       !img.selectionBox ? img.name || `View ${i + 1}` : null
     ).filter(Boolean) || [];
 
-  const canSubmit =
-    !!customisableProduct && (incompleteViews.length === 0);
+  const canSubmit = !!customisableProduct && incompleteViews.length === 0;
 
   return (
     <Page>
@@ -241,7 +226,7 @@ export default function Admin() {
 
       <BlockStack gap="400">
         <Layout>
-          {/* Product selection card */}
+          {/* Product selection */}
           <Layout.Section>
             <Card>
               <BlockStack gap="400">
@@ -249,22 +234,16 @@ export default function Admin() {
                 <Text variant="bodyMd" tone="subdued">
                   Select a product to make it customisable.
                 </Text>
-
-                <ProductSelector
-                  onSelect={setCustomisableProduct}
-                  initial={initial || null}
-                />
+                <ProductSelector onSelect={setCustomisableProduct} initial={initial || null} />
               </BlockStack>
             </Card>
           </Layout.Section>
 
-          {/* Design area selection card */}
+          {/* Design areas */}
           <Layout.Section>
             <Card>
               <BlockStack gap="400">
-                <Text as="h2" variant="headingLg">
-                  Select design areas
-                </Text>
+                <Text as="h2" variant="headingLg">Select design areas</Text>
 
                 {customisableProduct ? (
                   <BlockStack gap="400">
@@ -279,10 +258,7 @@ export default function Admin() {
                               onSelectBox={(newBox) =>
                                 setCustomisableProduct((prev) => {
                                   const updatedImages = [...prev.images];
-                                  updatedImages[index] = {
-                                    ...updatedImages[index],
-                                    selectionBox: newBox,
-                                  };
+                                  updatedImages[index] = { ...updatedImages[index], selectionBox: newBox };
                                   return { ...prev, images: updatedImages };
                                 })
                               }
@@ -290,38 +266,16 @@ export default function Admin() {
                             />
                           </div>
 
-
                           <BlockStack gap="200">
                             <Text as="h3" variant="headingMd">
                               {img.name || `View ${index + 1}`}
                             </Text>
-                            {img.selectionBox ? (
-                              <Text as="p" tone="subdued">
-                                Shape: {img.selectionBox.shape}
-                              </Text>
-                            ) : (
-                              <Text as="p" tone="critical">
-                                No design area selected
-                              </Text>
-                            )}
-                          </BlockStack>
-                          {/*
-                            // Delete button also in select design area
-                          <InlineStack gap="200" blockAlign="center">
-                            <Text as="h3" variant="headingMd">
-                              {img.name || `View ${index + 1}`}
+                            <Text as="p" tone={img.selectionBox ? "subdued" : "critical"}>
+                              {img.selectionBox
+                                ? `Shape: ${img.selectionBox.shape}`
+                                : "No design area selected"}
                             </Text>
-                            {index > 0 && (
-                              <Button
-                                icon={XIcon}
-                                tone="critical"
-                                variant="tertiary"
-                                onClick={() => handleDeleteView(index)}
-                                accessibilityLabel="Delete view"
-                              />
-                            )}
-                          </InlineStack>
-                          */}
+                          </BlockStack>
                         </InlineStack>
                       </Card>
                     ))}
@@ -338,68 +292,61 @@ export default function Admin() {
             </Card>
           </Layout.Section>
 
-        {/* Publish / Save */}
-              <Layout.Section>
-              <Card>
-                <BlockStack gap="400">
-                  <Text as="h2" variant="headingLg">Publish options</Text>
+          {/* Publish / Save */}
+          <Layout.Section>
+            <Card>
+              <BlockStack gap="400">
+                <Text as="h2" variant="headingLg">Publish options</Text>
 
-                  {customisableProduct ? (
-                    <>
-                      <InlineStack align="start" gap="300">
-                        <Button onClick={openVariantPicker}>
+                {customisableProduct ? (
+                  <>
+                    <InlineStack align="start" gap="300">
+                      <Button onClick={openVariantPicker}>
+                        {bulkTargets.length
+                          ? `Change variants… (${bulkTargets.length} selected)`
+                          : "Select variants…"}
+                      </Button>
+
+                      <Form method="post">
+                        <input type="hidden" name="_action" value="saveUnified" />
+                        <input type="hidden" name="base" value={JSON.stringify(customisableProduct)} />
+                        <input type="hidden" name="variantIds" value={JSON.stringify(bulkTargets.map(t => t.id))} />
+                        <Button primary submit disabled={!canSubmit}>
                           {bulkTargets.length
-                            ? `Change variants… (${bulkTargets.length} selected)`
-                            : "Select variants…"}
+                            ? `Apply to ${bulkTargets.length} variant${bulkTargets.length > 1 ? "s" : ""}`
+                            : "Save"}
                         </Button>
+                      </Form>
+                    </InlineStack>
 
-                        <Form method="post">
-                          <input type="hidden" name="_action" value="saveUnified" />
-                          <input
-                            type="hidden"
-                            name="base"
-                            value={JSON.stringify(customisableProduct)}
-                          />
-                          <input
-                            type="hidden"
-                            name="variantIds"
-                            value={JSON.stringify(bulkTargets.map(t => t.id))}
-                          />
-                          <Button primary submit disabled={!canSubmit}>
-                            {bulkTargets.length
-                              ? `Apply to ${bulkTargets.length} variant${bulkTargets.length > 1 ? "s" : ""}`
-                              : "Save"}
-                          </Button>
-                        </Form>
-                      </InlineStack>
+                    {bulkTargets.length > 0 && (
+                      <div style={{ marginTop: 8 }}>
+                        <Text as="p" tone="subdued">Will apply to:</Text>
+                        <ul style={{ margin: "6px 0 0 18px" }}>
+                          {bulkTargets.map(t => (
+                            <li key={t.id}>{t.label}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
 
-                      {bulkTargets.length > 0 && (
-                        <div style={{ marginTop: 8 }}>
-                          <Text as="p" tone="subdued">Will apply to:</Text>
-                          <ul style={{ margin: "6px 0 0 18px" }}>
-                            {bulkTargets.map(t => (
-                              <li key={t.id}>{t.label}</li>
-                            ))}
-                          </ul>
-                        </div>
-                      )}
-
-                      {incompleteViews.length > 0 && (
-                        <Banner status="warning" title="Incomplete setup">
-                          <p>Design areas need selecting on: {incompleteViews.join(", ")}</p>
-                        </Banner>
-                      )}
-                    </>
-                  ) : (
-                    <Text as="p" tone="subdued">
-                      Select a product first to enable saving.
-                    </Text>
-                  )}
-                </BlockStack>
-              </Card>
-            </Layout.Section>
+                    {incompleteViews.length > 0 && (
+                      <Banner status="warning" title="Incomplete setup">
+                        <p>Design areas need selecting on: {incompleteViews.join(", ")}</p>
+                      </Banner>
+                    )}
+                  </>
+                ) : (
+                  <Text as="p" tone="subdued">
+                    Select a product first to enable saving.
+                  </Text>
+                )}
+              </BlockStack>
+            </Card>
+          </Layout.Section>
         </Layout>
       </BlockStack>
     </Page>
   );
 }
+
