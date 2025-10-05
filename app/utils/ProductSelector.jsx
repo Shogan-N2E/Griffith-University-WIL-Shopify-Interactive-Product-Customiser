@@ -1,8 +1,10 @@
+import { useState, useEffect } from "react";
 import { Button, Modal, Icon, TextField } from "@shopify/polaris";
 import { XIcon } from "@shopify/polaris-icons";
 import { PlusIcon } from "@shopify/polaris-icons";
-import { useState, useEffect } from "react";
+
 import { AdminFetch } from "./ShopifyFetch_Admin";
+
 
 /**
  * ProductSelector
@@ -14,53 +16,42 @@ import { AdminFetch } from "./ShopifyFetch_Admin";
  * - onSelect: callback function to send selected product data to parent
  */
 
-// Queries Shopify Storefront API for all product images
+
+// Fetch all images for a Shopify product by ID
 async function fetchImages(productId) {
   const query = `
-query getProductImages($id: ID!) {
-  product(id: $id) {
-    images(first: 250) {
-      edges {
-        node {
-          id
-          originalSrc
-          altText
+    query getProductImages($id: ID!) {
+      product(id: $id) {
+        images(first: 250) {
+          edges {
+            node {
+              id
+              originalSrc
+              altText
+            }
+          }
         }
       }
     }
-  }
-}
   `;
 
   try {
     const response = await AdminFetch(query, { id: productId });
 
-    // Check if fetch failed or returned no data
-    if (!response) {
-      throw new Error("No response from AdminFetch");
-    }
+    if (!response) throw new Error("No response from AdminFetch");
+    if (response.errors) throw new Error(response.errors.map(e => e.message).join(", "));
 
-    // GraphQL might return an `errors` array
-    if (response.errors) {
-      console.error("GraphQL Errors:", response.errors);
-      throw new Error(response.errors.map(e => e.message).join(", "));
-    }
-
-    // Return list of images from Shopify
-
-    const allImages = response.data?.product?.images.edges.map(edge => ({
+    return response.data.product.images.edges.map(edge => ({
       originalSrc: edge.node.originalSrc,
       altText: edge.node.altText,
     }));
-
-    return allImages;
-
   } catch (error) {
-    console.error("Fetch products failed:", error);
-    throw error;
+    console.error("Failed to fetch product images: ", error);
+    return [];  // return empty array instead of throwing further
   }
 }
 
+// MAIN COMPONENT
 export default function ProductSelector({ onSelect, initial }) {
   const [product, setProduct] = useState(null);
   const [images, setImages] = useState([]);
@@ -69,103 +60,83 @@ export default function ProductSelector({ onSelect, initial }) {
 
   useEffect(() => {
     let isMounted = true;
+
     async function hydrate() {
       if (!initial) return;
-      // Set product basics
-      const base = {
+
+      const baseProduct = {
         id: initial.id,
         title: initial.title || "Selected product",
         handle: initial.handle || "",
         variantId: initial.variantId || null,
-        imageUrl: initial.imageUrl || initial.images?.[0]?.url || null,
+        imageUrl: initial.imageUrl || (initial.images?.[0]?.url ?? null),
         imageList: [],
       };
+
       if (!isMounted) return;
-      setProduct(base);
+      setProduct(baseProduct);
       setImages(initial.images || []);
 
-      // Fetch all images from Shopify for the modal (so designer can add more angles)
       try {
-        const all = await fetchImages(initial.id);
+        const allImages = await fetchImages(initial.id);
         if (!isMounted) return;
-        // Store the full list; the modal UI will let the designer pick which to add
-        setProduct((prev) => ({ ...(prev || base), imageList: all }));
-      } catch (e) {
-        console.error("Failed to fetch images for initial product", e);
+        setProduct((prev) => ({ ...(prev || base), imageList: allImages }));
+      } catch (err) {
+        console.error("Failed to fetch images for initial product:", err);
       }
 
-      // Notify parent that we have a selection ready
       if (onSelect) {
-        onSelect({
-          ...base,
-          images: initial.images || [],
-          imageList: undefined,
-        });
+        onSelect({ ...baseProduct, images: initial.images || [], imageList: undefined });
       }
     }
+
     hydrate();
     return () => { isMounted = false; };
   }, [initial]);
+
   /*
-  -----Opens Shopify resource picker and handles product selection-----
+  Opens Shopify resource picker and handles product selection
    */
   const selectProduct = async () => {
-    // Ensure Shopify App Bridge is available
-    if (!window.shopify) {
-      console.error("Shopify App Bridge is not available.");
-      return;
-    }
+    if (!window.shopify) return console.error("Shopify App Bridge is not available.");
+
     // Open product picker dialog
     const selected = await window.shopify.resourcePicker({
       type: "product",
       action: "select",
     });
+    if (!selected || selected.length === 0) return;
 
-    // If user selected at least one product
-    if (selected && selected.length > 0) {
-      const { id, title, variants, images, handle } = selected[0];
+    const { id, title, variants, images, handle } = selected[0];
+    const selectedVariant = variants?.[0];
+    const imageUrl = selectedVariant?.image?.originalSrc || images?.[0]?.originalSrc || null;
 
-      const selectedVariant = variants?.[0];
+    let allImages = [];
+    try {
+      allImages = await fetchImages(id);
+    } catch (err) {
+      console.error("Failed to fetch all images:", err);
+    }
 
-      const imageUrl = selectedVariant?.image?.originalSrc || images?.[0]?.originalSrc || null;
+    const productData = {
+      id,
+      title,
+      handle,
+      variantId: selectedVariant?.id || null,
+      imageUrl,
+      imageList: allImages,
+    };
+    setProduct(productData);
+    const initialImage = [{ url: imageUrl, name: "View 1" }];
+    setImages(initialImage);
+    setTempSelection([]);
 
-      let allImages = [];
-      try {
-        allImages = await fetchImages(id);
-      } catch (err) {
-        console.error("Failed to fetch all images", err);
-      }
-
-      // Normalize product data for local use and parent callback
-      const productData = {
-        id,
-        title,
-        handle,
-        variantId: selectedVariant?.id || null,
-        imageUrl,
-        imageList: allImages,
-      };
-
-      setProduct(productData);
-
-      // Exclude the selected variant image from the "additional images" list
-      const additionalImages = allImages.filter(img => img.originalSrc !== imageUrl);
-
-      // Base image = selected variant image
-      const initialImages = [{ url: imageUrl, name: "View 1" }];
-
-      // Set images and product state
-      setImages(initialImages);
-      setTempSelection([]);
-
-      // Pass up to parent
-      if (onSelect) {
-        onSelect({
-          ...productData,
-          images: initialImages,
-          imageList: additionalImages, // pass only the extras for modal selection
-        });
-      }
+    if (onSelect) {
+      onSelect({
+        ...productData,
+        images: initialImage,
+        imageList: allImages.filter(img => img.originalSrc !== imageUrl), // pass only the extras for modal selection
+      });
     }
   };
 
@@ -179,33 +150,27 @@ export default function ProductSelector({ onSelect, initial }) {
     }
   }, [images]);
 
-  // Open modal
   const openModal = () => {
-    const currentUrls = images.slice(1).map((img) => img.url); // exclude base
+    // include the base image + any additional images
+    const currentUrls = images.map((img) => img.url);
     setTempSelection(currentUrls);
     setShowModal(true);
   };
 
-  // Toggle temp selection in modal
   const toggleTempImage = (url) => {
     setTempSelection((prev) =>
       prev.includes(url) ? prev.filter((u) => u !== url) : [...prev, url]
     );
   };
 
-  // Confirm selected images
   const confirmSelection = () => {
-    // Start with base image
-    const updated = [images[0]];
-
-    // Append selected additional images with default or preserved names
-    let index = 2;
-    tempSelection.forEach((url) => {
+    // Only include images that are in tempSelection
+    const updated = tempSelection.map((url, index) => {
       const existing = images.find((img) => img.url === url);
-      updated.push({
+      return {
         url,
-        name: existing?.name || `View ${index++}`,
-      });
+        name: existing?.name || `View ${index + 1}`,  // default name if missing
+      };
     });
 
     setImages(updated);
@@ -215,7 +180,6 @@ export default function ProductSelector({ onSelect, initial }) {
   // Cancel without saving
   const cancelSelection = () => setShowModal(false);
 
-  // Rename view
   const handleRename = (index, newName) => {
     setImages((prev) => {
       const updated = [...prev];
@@ -277,15 +241,13 @@ export default function ProductSelector({ onSelect, initial }) {
                     onChange={(val) => handleRename(index, val)}
                     autoComplete="off"
                   />
-                  {index > 0 && (
-                    <Button
-                      icon={XIcon}
-                      tone="critical"
-                      variant="tertiary"
-                      onClick={() => handleDelete(index)}
-                      accessibilityLabel="Delete view"
-                    />
-                  )}
+                  <Button
+                    icon={XIcon}
+                    tone="critical"
+                    variant="tertiary"
+                    onClick={() => handleDelete(index)}
+                    accessibilityLabel="Delete view"
+                  />
                 </div>
               </div>
             ))}
