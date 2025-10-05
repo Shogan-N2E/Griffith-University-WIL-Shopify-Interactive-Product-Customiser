@@ -213,12 +213,14 @@ export default function Designer() {
     setBulkTargets(targets);
   }
 
+  const hasImages = Array.isArray(customisableProduct?.images) && customisableProduct.images.length > 0;
+
   const incompleteViews =
     customisableProduct?.images?.map((img, i) =>
       !img.selectionBox ? img.name || `View ${i + 1}` : null
     ).filter(Boolean) || [];
 
-  const canSubmit = !!customisableProduct && incompleteViews.length === 0;
+  const canSubmit = !!customisableProduct && hasImages && incompleteViews.length === 0;
 
   return (
     <Page>
