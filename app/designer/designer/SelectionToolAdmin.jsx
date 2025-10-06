@@ -1,5 +1,5 @@
 import { useRef, useState, useEffect } from "react";
-import calculateStarPoints from "./CalculateStar";
+import calculateStarPoints from "../../customiser/components/CalculateStar";
 /**
  * SelectionToolAdmin
  *

@@ -1,5 +1,5 @@
 // utils/ShapeMask.jsx
-import React, { useId, memo } from "react";
+import { useId, memo } from "react";
 import calculateStarPoints from "./CalculateStar";
 
 /**

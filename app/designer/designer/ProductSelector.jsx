@@ -2,7 +2,7 @@ import { Button, Modal, Icon, TextField } from "@shopify/polaris";
 import { XIcon } from "@shopify/polaris-icons";
 import { PlusIcon } from "@shopify/polaris-icons";
 import { useState, useEffect } from "react";
-import { AdminFetch } from "./ShopifyFetch_Admin";
+import { AdminFetch } from "./utils/ShopifyFetch_Admin";
 
 /**
  * ProductSelector

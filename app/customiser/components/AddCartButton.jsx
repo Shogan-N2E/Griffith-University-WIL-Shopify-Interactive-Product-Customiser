@@ -1,6 +1,4 @@
-// AddToCartButton.jsx (customiser app)
 import { useState } from "react";
-import StorefrontFetch from "./ShopifyFetch_Storefront"; // keep for non-embed fallback
 
 export default function AddToCartButton({
   variantId,

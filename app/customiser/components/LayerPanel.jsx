@@ -4,8 +4,7 @@ import {
   Type,
 } from "lucide-react";
 import { useEffect } from "react";
-import { useImageUpload } from "../utils/Image";
-import handleExport from "../utils/handleExport";
+import { useImageUpload } from "./Image";
 
 export default function LayerPanel({
   showLayerPanel, // Layer toggle
@@ -155,11 +154,6 @@ export default function LayerPanel({
             })}
           </div>
         )}
-      <button
-        onClick={() => handleExport(designAreaRef, 24, true)}
-      >
-        Export PNG
-      </button>
       </div>
     </div>
   );

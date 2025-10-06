@@ -1,12 +1,48 @@
 // Helper function to send queries to the Shopify Storefront API
 // Accepts a GraphQL query string and optional variables object.
-export default async function StorefrontFetch(query, variables = {}) {
+
+
+// Load Shopify credentials from environment variables
+// VITE_SHOPIFY_APP_URL → the store domain (e.g., "mystore.myshopify.com")
+// VITE_SHOPIFY_PUBLIC_ACCESS_TOKEN → Storefront API token
+const domain = import.meta.env.VITE_SHOPIFY_APP_URL;
+const token = import.meta.env.VITE_SHOPIFY_PUBLIC_ACCESS_TOKEN;
+
+
+export default async function fetchProduct(productId) {
+  const query = `
+    query getProduct($id: ID!) {
+      node(id: $id) {
+        ... on Product {
+          id
+          title
+          description
+          handle
+          images(first: 50) { edges { node { url } } }
+          variants(first: 250) {
+            edges {
+              node {
+                id
+                title
+                price { amount currencyCode }
+                image { url }
+                selectedOptions { name value }
+                availableForSale
+              }
+            }
+          }
+        }
+      }
+    }
+  `;
+  const response = await StorefrontFetch(query, { id: productId });
+  if (!response) throw new Error("No response from StorefrontFetch");
+  if (response.errors) throw new Error(response.errors.map(e => e.message).join(", "));
+  return response.data.node;
+}
+export async function StorefrontFetch(query, variables = {}) {
   
-  // Load Shopify credentials from environment variables
-  // VITE_SHOPIFY_APP_URL → the store domain (e.g., "mystore.myshopify.com")
-  // VITE_SHOPIFY_PUBLIC_ACCESS_TOKEN → Storefront API token
-  const domain = import.meta.env.VITE_SHOPIFY_APP_URL;
-  const token = import.meta.env.VITE_SHOPIFY_PUBLIC_ACCESS_TOKEN;
+
   
   // Send POST request to Shopify Storefront GraphQL endpoint
   const response = await fetch(

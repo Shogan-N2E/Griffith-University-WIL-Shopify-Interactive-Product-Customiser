@@ -1,9 +1,9 @@
 // CenterCanvas.jsx
 import { useEffect } from "react";
-import DesignArea from "../utils/DesignArea";
-import calculateStarPoints from "../utils/CalculateStar"; // for star guide only
+import DesignArea from "./DesignArea";
+import calculateStarPoints from "./CalculateStar";
 
-export default function CenterCanvas(props) {
+export default function MainCanvas(props) {
   const {
     imgRef,
     imageDims,

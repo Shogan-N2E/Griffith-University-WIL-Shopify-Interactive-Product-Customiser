@@ -1,4 +1,4 @@
-import StorefrontFetch from "./ShopifyFetch_Storefront";
+import StorefrontFetch from "../utils/ShopifyFetch_Storefront";
 import { useEffect, useState } from "react";
 
 async function createCart() {

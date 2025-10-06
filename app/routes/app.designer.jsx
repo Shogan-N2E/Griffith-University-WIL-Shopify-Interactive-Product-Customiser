@@ -17,8 +17,8 @@ import { useFetcher, useLoaderData, Form } from "@remix-run/react";
 import { json, redirect } from "@remix-run/node";
 import { authenticate } from "../shopify.server";
 import prisma from "../db.server";
-import ProductSelector from "../utils/ProductSelector";
-import ImagePopup from "../utils/ImagePopup";
+import ProductSelector from "../designer/designer/ProductSelector";
+import ImagePopup from "../designer/designer/ImagePopup";
 
 
 // --- map Prisma row -> ProductSelector initial shape
@@ -187,7 +187,7 @@ export const action = async ({ request }) => {
 };
 
 // Main display component
-export default function Admin() {
+export default function Designer() {
   const { initial } = useLoaderData();
   const [customisableProduct, setCustomisableProduct] = useState(null);
   const [bulkTargets, setBulkTargets] = useState([]); // [{ id, label }]

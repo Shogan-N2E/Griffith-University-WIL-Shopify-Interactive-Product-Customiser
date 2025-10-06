@@ -33,7 +33,7 @@ export default function App() {
           Landing Page
         </Link>
         <Link to="/app">Landing Page</Link>
-        <Link to="/app/admin">Designer Page</Link>
+        <Link to="/app/designer">Designer Page</Link>
       </NavMenu>
       <Outlet />
     </AppProvider>

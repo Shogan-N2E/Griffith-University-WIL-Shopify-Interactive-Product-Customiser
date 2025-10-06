@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import AddToCartButton from "../utils/AddCartButton";
-import CheckoutButton from "../utils/CheckoutButton";
+import AddToCartButton from "./AddCartButton";
+import CheckoutButton from "./CheckoutButton";
 import { fetchAddons } from "../utils/ShopifyFetch_Storefront";
 
 export default function InformationSidebar({ 
@@ -132,25 +132,11 @@ export default function InformationSidebar({
             </button>
           </div>
 
-          <button
-            className="flex flex-col items-center justify-center rounded-full border-2 border-black bg-white px-4 py-1 text-xs font-normal w-32 h-10"
-            type="button"
-          >
-            <span>Bulk Order</span>
-            <span>Price Policy</span>
-          </button>
         </div>
         <p className="text-xs text-gray-600">Minimum order quantity: {product.minimumQuantity}</p>
       </div>
 
-      {/* Designer Request */}
-      <div className="mb-4">
-        <textarea
-          placeholder="Please enter your request for the designer!"
-          className="w-full focus:ring-purple-600 focus:border-purple-600 h-8 placeholder:text-gray-400/70 px-3 py-1 border border-gray-300 rounded-md"
-          rows="5"
-        />
-      </div>
+
 
       {/* Addon Costs */}
       <div className="mb-4">
@@ -182,21 +168,19 @@ export default function InformationSidebar({
           <span className="text-xl font-bold text-gray-900">${orderSubtotal}</span>
         </div>
 
+      {isEmbedded && (
         <div className="flex gap-4 justify-around">
           <AddToCartButton
             variantId={variant}
             quantity={parseInt(quantity, 10)}
-            layers={displayLayers}
+            layers={[...textLayers, ...imageLayers]}
             addonTextVariantId={addons.text?.variantId || null}
             addonImageVariantId={addons.image?.variantId || null}
             onBeforeAdd={prepareExports}
           />
-
-
-          {!isEmbedded && (
-            <CheckoutButton />
-          )}
+          
         </div>
+        )}
       </div>
     </div>
   );

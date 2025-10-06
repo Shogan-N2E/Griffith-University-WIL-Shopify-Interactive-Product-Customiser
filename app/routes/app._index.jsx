@@ -1,5 +1,5 @@
 import { useLoaderData, useFetcher } from "@remix-run/react";
-import { getProducts } from "../utils/PrismaFetch";
+import { getProducts } from "../designer/designer/utils/PrismaFetch";
 import { authenticate } from "../shopify.server";
 import prisma from "../db.server";
 
@@ -101,7 +101,7 @@ export default function AdminApp() {
       title="Customisable Products"
       primaryAction={{
         content: "Create Customisable Product",
-        url: "/app/admin", // keep embedded; no `external: true`
+        url: "/app/designer", // keep embedded; no `external: true`
       }}
       secondaryActions={[
         {
@@ -141,7 +141,7 @@ export default function AdminApp() {
 
                     {/* Edit (pre-fills designer) */}
                     <Button
-                      url={`/app/admin?editId=${product.id}`}
+                      url={`/app/designer?editId=${product.id}`}
                       onClick={(e) => e.stopPropagation()}
                     >
                       Edit
