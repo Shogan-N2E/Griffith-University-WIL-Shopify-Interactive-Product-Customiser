@@ -1,6 +1,12 @@
 /**
- * Initializes angles (labels/images) from Prisma and fetches Shopify product
- * to populate price/availability/options for the current variant.
+ * useBootstrapProduct.js
+ * ----------------------------------------------------------------------------
+ * PURPOSE
+ *  On mount, populate angles/labels/images from Prisma data, and fetch the
+ *  Shopify product/variant to fill pricing/availability/options for UI.
+ *
+ * NOTES
+ *  - A missing angles array leads to a sentinel state: selected index -1.
  */
 import { useEffect } from "react";
 import { useCustomiserCtx } from "../state/CustomiserProvider";
@@ -13,7 +19,7 @@ export default function useBootstrapProduct() {
     setSelectedAngleIndex, setSelectedAngle,
   } = useCustomiserCtx();
 
-  // Initialize angles/labels/images and default selection
+  // Initialise angles/labels/images and default selection.
   useEffect(() => {
     const a = prismaData?.angles || [];
     setAngles(a);
@@ -30,7 +36,7 @@ export default function useBootstrapProduct() {
     }
   }, [prismaData, setAngles, setAngleImages, setViews, setSelectedAngleIndex, setSelectedAngle]);
 
-  // Fetch Shopify product/variant details
+  // Fetch Shopify product/variant details for UI/validation.
   useEffect(() => {
     if (!prismaData?.productId || !variant) return;
     (async () => {

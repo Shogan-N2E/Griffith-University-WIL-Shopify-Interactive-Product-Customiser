@@ -1,5 +1,17 @@
-/** Angle selection + settle helper */
-import { useCallback } from "react";
+/**
+ * useAngles.js
+ * ----------------------------------------------------------------------------
+ * PURPOSE
+ *  Provide handlers for selecting an angle and waiting for the canvas to be
+ *  ready (used by exports and UI switching).
+ *
+ * API
+ *  - handleSelectAngle(index): Persist current, switch to index.
+ *  - updateSelectedAngle(index): Derive selectedAngle object from angles/labels.
+ *  - switchAngleAndSettle(index): Switch, then wait a few frames until the
+ *    DesignArea exposes a ready SVG via getSVG().
+ */
+import { useCallback, useEffect } from "react";
 import { useCustomiserCtx } from "../state/CustomiserProvider";
 
 function raf() { return new Promise((r) => requestAnimationFrame(r)); }
@@ -11,30 +23,40 @@ export default function useAngles() {
     selectedAngleIndex, setSelectedAngleIndex, setSelectedAngle,
     angleDesigns, setAngleDesigns,
     canvasTexts, canvasImages,
-    designAreaRef,
+    designAreaRef
   } = useCustomiserCtx();
 
-  const handleSelectAngle = useCallback((index) => {
-    if (!angles || !angles[index]) return;
-    // persist current angle’s work
-    setAngleDesigns((prev) => ({
-      ...prev,
-      [selectedAngleIndex]: { texts: [...canvasTexts], images: [...canvasImages] },
-    }));
-    setSelectedAngleIndex(index);
-  }, [angles, selectedAngleIndex, canvasTexts, canvasImages, setAngleDesigns, setSelectedAngleIndex]);
+  // Persist current angle’s items, then switch the active index.
+    const handleSelectAngle = useCallback((index) => {
+        if (!angles || !angles[index]) return;
+        // persist current angle before switching
+        setAngleDesigns(prev => ({
+        ...prev,
+        [selectedAngleIndex]: { texts: [...canvasTexts], images: [...canvasImages] }
+        }));
+        setSelectedAngleIndex(index);
+    }, [angles, selectedAngleIndex, canvasTexts, canvasImages, setAngleDesigns, setSelectedAngleIndex]);
 
-  const updateSelectedAngle = useCallback((idx) => {
-    if (!angles?.length) return;
-    const i = Math.max(0, Math.min(idx, angles.length - 1));
-    const angle = angles[i];
-    setSelectedAngle({
-      view: views[i] ?? (angle.viewName || `View ${i + 1}`),
-      image: angle.imageUrl,
-      designArea: angle.designAreas?.[0] || null,
-    });
-  }, [angles, views, setSelectedAngle]);
+  // Compute a user-facing selectedAngle object for downstream consumers.
+    const updateSelectedAngle = useCallback((idx) => {
+        if (!angles?.length) return;
+        const i = Math.max(0, Math.min(idx, angles.length - 1));
+        const angle = angles[i];
+        setSelectedAngle({
+        view: views[i] ?? (angle.viewName || `View ${i + 1}`),
+        image: angle.imageUrl,
+        designArea: angle.designAreas?.[0] || null,
+        });
+    }, [angles, views, setSelectedAngle]);
 
+    // Recompute selectedAngle whenever index (or sources) change
+    useEffect(() => {
+        if (selectedAngleIndex == null) return;
+        updateSelectedAngle(selectedAngleIndex);
+    }, [selectedAngleIndex, angles, views, updateSelectedAngle]);
+
+  // Switch and then wait for DesignArea.getSVG() to be ready. Used by export
+  // to ensure the DOM is settled and sized before rasterisation.
   const switchAngleAndSettle = useCallback(async (index) => {
     handleSelectAngle(index);
     await waitForFrames(2, 50);

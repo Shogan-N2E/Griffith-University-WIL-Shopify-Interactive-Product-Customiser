@@ -1,4 +1,14 @@
-/** show/hide LayerPanel + toggle layer visibility through DesignArea */
+/**
+ * useLayerPanel.js
+ * ----------------------------------------------------------------------------
+ * PURPOSE
+ *  Manage the visibility of the LayerPanel and provide toggles that instruct
+ *  DesignArea to show/hide individual text/image items by id.
+ *
+ * API
+ *  - showLayerPanel / setShowLayerPanel: local UI state for the sidebar.
+ *  - toggleLayerVisible(id: "text-<n>" | "image-<n>"): forwards to DesignArea.
+ */
 import { useCallback, useState } from "react";
 import { useCustomiserCtx } from "../state/CustomiserProvider";
 

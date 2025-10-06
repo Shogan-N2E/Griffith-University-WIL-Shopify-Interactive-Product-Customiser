@@ -18,6 +18,7 @@ export default function MainCanvas(props) {
     zoom = 1,
   } = props;
 
+  
   const measureImg = () => {
     const img = imgRef?.current;
     if (!img) return;
@@ -144,10 +145,13 @@ export default function MainCanvas(props) {
         <div className="relative">
           <img
             ref={imgRef}
-            src={selectedAngle.image}
-            style={{ maxWidth: 600, height: "auto", display: "block" }}
-            className="z-10"
-            onLoad={measureImg}
+            src={selectedAngle?.image}
+            alt={selectedAngle?.view || "Angle"}
+            onLoad={(e) => {
+              const el = e.currentTarget;
+              setImageDims({ width: el.clientWidth, height: el.clientHeight }); // instant refresh
+            }}
+            className="max-w-full max-h-full"
           />
 
           {/* shape-accurate visual guide (no clipping) */}

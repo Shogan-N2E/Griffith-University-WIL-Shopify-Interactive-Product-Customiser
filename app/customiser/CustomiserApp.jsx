@@ -1,16 +1,30 @@
 /**
- * CustomiserApp.jsx — Restored + Modular
- * ---------------------------------------------------------------------------
- * Wires together:
- *  - Provider state
- *  - Bootstrap (Shopify/Prisma + angles)
- *  - Angle ↔ canvas sync
- *  - History & debounced snapshots
- *  - Image dims observer (window/img)
- *  - Toolbar actions (revert/delete/bring/send/flip/duplicate/zoom/undo/redo)
- *  - Export all angles (server upload + filenames)
+ * CustomiserApp.jsx
+ * ----------------------------------------------------------------------------
+ * PURPOSE
+ *  Composes the entire customiser experience: bootstraps product data, keeps
+ *  angle-specific canvas state in sync, wires the toolbar + sidebars + canvas,
+ *  and exposes an “export all angles” action used by the right sidebar.
+ *
+ * RESPONSIBILITIES
+ *  - Mount-time bootstrap of product/angles from Prisma + Shopify (hook).
+ *  - Keep per-angle design state (texts/images) in sync with the selected angle.
+ *  - Provide layer management (visibility, z-order, duplication, deletion).
+ *  - Maintain undo/redo history with debounced snapshots.
+ *  - Track base image dimensions (window + element resize observers).
+ *  - Orchestrate multi-angle export (server upload + filename conventions).
+ *
+ * INPUTS / OUTPUTS
+ *  - Input: <CustomiserProvider prismaData> supplies Prisma IDs & angle meta.
+ *  - Output: UI events and exported image URLs via InformationSidebar callbacks.
+ *
+ * DEPENDENCIES
+ *  - Context: useCustomiserCtx() from CustomiserProvider.
+ *  - Hooks: useBootstrapProduct, useAngles, useAngleDesignSync, useHistory,
+ *           useLayerPanel, useImageDims, useAllItems, useExportAllAngles.
+ *  - Canvas contract: designAreaRef must implement methods used below
+ *    (see Technical Manual for the DesignArea interface contract).
  */
-
 import { CustomiserProvider, useCustomiserCtx } from "./state/CustomiserProvider";
 
 // Hooks
@@ -29,11 +43,11 @@ import Toolbar from "./components/Toolbar";
 import LayerPanel from "./components/LayerPanel";
 import MainCanvas from "./components/MainCanvas";
 import InformationSidebar from "./components/InformationSidebar";
-import AngleSelector from "./components/AngleSelector"; 
+import AngleSelector from "./components/AngleSelector";
 import TextStyleSidebar from "./components/TextStyleSidebar";
 
 // Toolbar action helpers
-import { handleToolbarZoom } from "./utils/toolbarHelpers/ToolbarZoom"
+import { handleToolbarZoom } from "./utils/toolbarHelpers/ToolbarZoom";
 import { handleToolbarDelete } from "./utils/toolbarHelpers/ToolbarDelete";
 import { handleToolbarRevert } from "./utils/toolbarHelpers/ToolbarRevert";
 import { handleToolbarCopy } from "./utils/toolbarHelpers/ToolbarCopy";
@@ -41,10 +55,10 @@ import { handleToolbarFlipHorizontal } from "./utils/toolbarHelpers/ToolbarFlipH
 import { handleToolbarFlipVertical } from "./utils/toolbarHelpers/ToolbarFlipVertical";
 
 function Inner() {
-  // Bootstrap product + angles on mount
+  // One-time bootstrap for Prisma + Shopify product/angles.
   useBootstrapProduct();
 
-  // Core state/context
+  // Pull shared state and refs from context.
   const {
     prismaData,
     product, variant,
@@ -57,24 +71,32 @@ function Inner() {
     views, angleImages, selectedAngleIndex, selectedAngle,
   } = useCustomiserCtx();
 
-  // Behavior hooks
-  const { handleSelectAngle } = useAngles();
-  useAngleDesignSync();
-  const { setCanvasTextsWithComplete, setCanvasImagesWithComplete, undo, redo, initialTexts, initialImages } = useHistory();
+  // Behavioural hooks wire up domain logic.
+  const { handleSelectAngle } = useAngles(); // angle switching and settling
+  useAngleDesignSync();                      // keeps angleDesigns <-> canvas in sync
+  const {
+    setCanvasTextsWithComplete,
+    setCanvasImagesWithComplete,
+    undo,
+    redo,
+    initialTexts,
+    initialImages,
+  } = useHistory();
   const { showLayerPanel, setShowLayerPanel, toggleLayerVisible } = useLayerPanel();
-  useImageDims(); 
+  useImageDims(); // track rendered image size (window + observer)
   const { allTextItems, allImageItems } = useAllItems();
   const { exportAllAngles } = useExportAllAngles();
 
-  // Flatten current canvas items into LayerPanel’s list
+  // Flatten current canvas items for the LayerPanel’s list with stable labels
+  // and IDs that mirror the DesignArea’s internal ids.
   const displayLayers = [
     ...canvasTexts.map(text => ({
       id: `text-${text.id}`,
       type: "text",
       name: text.text || "Text",
       visible: text.visible,
-      locked: false,
-      originalId: text.id,
+      locked: false,           // reserved for future edit-lock feature
+      originalId: text.id,     // DesignArea expects numeric IDs
     })),
     ...canvasImages.map(image => ({
       id: `image-${image.id}`,
@@ -87,7 +109,10 @@ function Inner() {
     })),
   ];
 
-  // ----- Toolbar actions -----
+  // ------------------------- Toolbar actions -------------------------------
+  // Note: All actions below delegate to helper utilities and/or DesignArea’s
+  // imperative API. Guards ensure no-ops when nothing is selected.
+
   const onRevert = () => handleToolbarRevert({
     selectedLayerId,
     designAreaRef,
@@ -97,7 +122,7 @@ function Inner() {
     initialImages,
   });
 
-  const onZoomIn = () => handleToolbarZoom({ designAreaRef, zoom, setZoom, delta: 1 });
+  const onZoomIn  = () => handleToolbarZoom({ designAreaRef, zoom, setZoom, delta: 1 });
   const onZoomOut = () => handleToolbarZoom({ designAreaRef, zoom, setZoom, delta: -1 });
 
   const onDelete = () => handleToolbarDelete({
@@ -111,7 +136,7 @@ function Inner() {
   });
 
   const onBringForward = () => {
-    if (!selectedLayerId) return;
+    if (!selectedLayerId) return; // z-order requires selection
     const [type, idPart] = selectedLayerId.split("-");
     const originalId = parseInt(idPart, 10);
     designAreaRef.current?.bringToFront?.(originalId, type);
@@ -148,6 +173,7 @@ function Inner() {
     canvasImages,
   });
 
+  // 5) Layout
   return (
     <div className="h-screen flex flex-col bg-white font-inter overflow-hidden">
       <FlairBanner />
@@ -184,19 +210,21 @@ function Inner() {
                 setSelectedLayerId={setSelectedLayerId}
                 toggleLayerVisible={toggleLayerVisible}
                 designAreaRef={designAreaRef}
+                // New images are appended to state, then added to DesignArea
                 handleImageAdd={(img) => {
                   setCanvasImagesWithComplete(prev => [...prev, img]);
                   designAreaRef.current?.addImage?.(img);
                 }}
               />
 
-              {/* Main canvas */}
+              {/* Main canvas (renders base image + design area + items) */}
               <MainCanvas
                 prismaData={prismaData}
                 imgRef={imgRef}
                 imageDims={imageDims}
                 setImageDims={setImageDims}
                 designAreaRef={designAreaRef}
+                // Propagates selection from DesignArea to context
                 handleSelectionChange={(selection) => {
                   if (!selection) return setSelectedLayerId(null);
                   if (selection.type === "text") setSelectedLayerId(`text-${selection.id}`);
@@ -210,7 +238,7 @@ function Inner() {
                 zoom={zoom}
               />
 
-              {/* Angle selector */}
+              {/* Angle picker (thumbnails/labels) */}
               <AngleSelector
                 views={views}
                 images={angleImages}
@@ -220,7 +248,7 @@ function Inner() {
             </div>
           </div>
 
-          {/* Right Sidebar */}
+          {/* Right Sidebar (Text styles OR Order/Export info) */}
           <div className="w-[30rem] bg-white border-l border-gray-200 overflow-y-auto h-full min-h-0 flex flex-col">
             {selectedLayerId && selectedLayerId.startsWith("text-") ? (
               <TextStyleSidebar
@@ -228,6 +256,7 @@ function Inner() {
                 onChangeTextStyle={(style) => {
                   const selectedText = canvasTexts.find(t => `text-${t.id}` === selectedLayerId);
                   if (selectedText && designAreaRef.current?.updateTextStyle) {
+                    // Delegate to DesignArea to update and re-render
                     designAreaRef.current.updateTextStyle(selectedText.id, style);
                   }
                 }}
@@ -243,8 +272,9 @@ function Inner() {
                 displayLayers={displayLayers}
                 allTextItems={allTextItems}
                 allImageItems={allImageItems}
+                // Export all angles and return URLs + a unique design id
                 prepareExports={async () => {
-                  const designId = `design-${Date.now()}`;
+                  const designId = `design-${Date.now()}`; // millisecond-based uniqueness
                   const urls = await exportAllAngles({ uploadToServer: true, scale: 4, designId });
                   return { designId, urls };
                 }}

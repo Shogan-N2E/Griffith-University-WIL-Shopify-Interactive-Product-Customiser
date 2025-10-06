@@ -1,9 +1,27 @@
+/**
+ * CustomiserProvider.jsx
+ * ----------------------------------------------------------------------------
+ * PURPOSE
+ *  Centralised state container for the customiser. Exposes product/variant,
+ *  angles, per-angle design state, canvas items, history stacks, and refs to
+ *  imperative canvas APIs.
+ *
+ * RESPONSIBILITIES
+ *  - Provide a single source of truth via React Context.
+ *  - House undo/redo stacks and initial snapshots for revert.
+ *  - Expose refs used for DOM/canvas imperative commands.
+ *
+ * INPUTS / OUTPUTS
+ *  - Input: prismaData (server-provided product + angle metadata).
+ *  - Output: context value consumed by hooks/components.
+ *
+ */
 import { createContext, useContext, useMemo, useRef, useState } from "react";
 
 const CustomiserCtx = createContext(null);
 
 export function CustomiserProvider({ prismaData, children }) {
-  // Product / Variant
+  // ------------------------------ Product / Variant ------------------------
   const [product, setProduct] = useState({
     name: "Cant find product",
     basePrice: 0,
@@ -12,36 +30,38 @@ export function CustomiserProvider({ prismaData, children }) {
     options: [],
   });
   const [variant, setVariant] = useState(
-    prismaData?.variantId || "gid://shopify/ProductVariant/51406928806119"
+    prismaData?.variantId || ""
   );
 
-  // Angles / Views
+  // ------------------------------ Angles / Views ---------------------------
   const [angles, setAngles] = useState(prismaData?.angles || []);
   const [views, setViews] = useState([]);
   const [angleImages, setAngleImages] = useState([]);
   const [selectedAngleIndex, setSelectedAngleIndex] = useState(0);
   const [selectedAngle, setSelectedAngle] = useState(null);
-  const [angleDesigns, setAngleDesigns] = useState({}); // { [idx]: {texts, images} }
+  // Stores per-angle design payloads: { [angleIndex]: { texts: [], images: [] } }
+  const [angleDesigns, setAngleDesigns] = useState({});
 
-  // Canvas
+  // ------------------------------ Canvas -----------------------------------
   const [canvasTexts, setCanvasTexts] = useState([]);
   const [canvasImages, setCanvasImages] = useState([]);
   const [imageDims, setImageDims] = useState({ width: 0, height: 0 });
   const [zoom, setZoom] = useState(1);
   const [selectedLayerId, setSelectedLayerId] = useState(null);
 
-  // Undo/Redo
+  // ------------------------------ Undo/Redo --------------------------------
   const [undoStack, setUndoStack] = useState([]);
   const [redoStack, setRedoStack] = useState([]);
   const [initialTexts, setInitialTexts] = useState([]);
   const [initialImages, setInitialImages] = useState([]);
 
-  // Refs
-  const imgRef = useRef(null);
-  const designAreaRef = useRef(null);
-  const isRestoringRef = useRef(false);
-  const lastSnapshotRef = useRef(null);
+  // ------------------------------ Refs -------------------------------------
+  const imgRef = useRef(null);          // <img> element for the base product image
+  const designAreaRef = useRef(null);   // Imperative API exposed by DesignArea
+  const isRestoringRef = useRef(false); // Suppresses snapshotting during undo/redo
+  const lastSnapshotRef = useRef(null); // Stringified last snapshot to dedupe
 
+  // ------------------------------ Value ------------------------------------
   const value = useMemo(() => ({
     prismaData,
 

@@ -1,7 +1,14 @@
 /**
- * Keeps canvasTexts/canvasImages in sync with angleDesigns per selected angle.
- * - On index change: load saved state (or clear)
- * - On canvas change: persist to angleDesigns[selectedAngleIndex]
+ * useAngleDesignSync.js
+ * ----------------------------------------------------------------------------
+ * PURPOSE
+ *  Keep the per-angle design state (angleDesigns[idx]) and the live canvas
+ *  arrays (canvasTexts/canvasImages) in lock-step with the selectedAngleIndex.
+ *
+ * BEHAVIOUR
+ *  - On angle change: load saved items into the canvas (or clear if none).
+ *  - On canvas change: persist back into angleDesigns[selectedAngleIndex].
+ *
  */
 import { useEffect } from "react";
 import { useCustomiserCtx } from "../state/CustomiserProvider";

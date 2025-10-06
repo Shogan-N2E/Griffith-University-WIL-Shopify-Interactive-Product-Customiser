@@ -1,6 +1,16 @@
 /**
- * Builds the allTextItems/allImageItems arrays across ALL angles for the
- * InformationSidebar, matching the original behavior.
+ * useAllItems.js
+ * ----------------------------------------------------------------------------
+ * PURPOSE
+ *  Build flat arrays of all text/image items across every angle, annotated
+ *  with their originating angle index and user-facing view label. Used by
+ *  InformationSidebar for summarised previews and ordering.
+ *
+ * OUTPUT
+ *  { allTextItems: [...], allImageItems: [...] }
+ *
+ * NOTES
+ *  - Relies on angleDesigns shape: { [angleIdx]: { texts: [], images: [] } }.
  */
 import { useMemo } from "react";
 import { useCustomiserCtx } from "../state/CustomiserProvider";

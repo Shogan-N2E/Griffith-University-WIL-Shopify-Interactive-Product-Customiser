@@ -1,5 +1,12 @@
 /**
- * Keeps imageDims in sync with the rendered base image size and window resize.
+ * useImageDims.js
+ * ----------------------------------------------------------------------------
+ * PURPOSE
+ *  Keep imageDims in sync with the rendered base image size and window size.
+ *
+ * IMPLEMENTATION
+ *  - On mount, measure the <img> via imgRef and set {width, height}.
+ *  - Listen to window resize and (if available) a ResizeObserver on the image.
  */
 import { useEffect } from "react";
 import { useCustomiserCtx } from "../state/CustomiserProvider";
