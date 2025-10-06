@@ -1,13 +1,24 @@
 {% comment %}
-This block loads your app's embed script into the storefront.
-Merchants can toggle this on/off in the Theme Editor.
+---------------
+App Embed Block
+---------------
+This block injects the app's embed script into the storefront.
+- Merchants can toggle this on/off in the Theme Editor.
+- The embed script ("embed.js") should exist in this extension's assets dir
+- CUSTOMISER_APP_URL must be sete to your app's public base URL (ngrok for dev)
+---------------
 {% endcomment %}
 
 <script>
-  // Set this to your app’s public base URL (ngrok for dev)
-  window.CUSTOMISER_APP_URL = "https://c12a911c061c.ngrok-free.app";
-  window.CUSTOMISER_DEBUG = true; // optional to see console logs
+  /**
+   * Global config for Customiser app
+   * - CUSTOMISER_APP_URL: Public-facing base URL for the app
+   * - CUSTOMISER_DEBUG: Enables logging in the browser console
+   */
+  window.CUSTOMISER_APP_URL = ""; // set this dynamically in production
+  window.CUSTOMISER_DEBUG = true; // set false in production
 </script>
+
 {{ 'embed.js' | asset_url | script_tag }}
 
 {% schema %}
