@@ -1,43 +1,58 @@
 import { useMemo } from "react";
 
+/**
+  * calculateStarPoints
+  *
+  * Generates a string of points for a star polygon in SVG.
+  *
+  */
 export default function calculateStarPoints(cx, cy, outerR, innerR, numPoints) {
   const step = Math.PI / numPoints;
-  let path = [];
+  let pointsArray = [];
+
   for (let i = 0; i < 2 * numPoints; i++) {
     const r = i % 2 === 0 ? outerR : innerR;
     const x = cx + r * Math.cos(i * step - Math.PI / 2);
     const y = cy + r * Math.sin(i * step - Math.PI / 2);
-    path.push(`${x},${y}`);
+    pointsArray.push(`${x},${y}`);
   }
-  return path.join(" ");
+
+  return pointsArray.join(" ");
 }
 
+/**
+  * StarDesignAreaWrapper
+  *
+  * Renders a clipped container in the shape of a star.
+  * Clips children to star polygon and handles positioning based on image dimensions.
+  *
+  */
 export function StarDesignAreaWrapper({ designArea, imageDims, children }) {
-  if (!designArea || !imageDims || !imageDims.width) return null;
+  if (!designArea || !imageDims?.width) return null;
 
-  // Resolve values and provide fallbacks
+  // Resolve number of points (minimum 3)
   const points = Math.max(3, Math.round(designArea.points || 5));
 
-  // Convert normalized coords -> pixels (assumption: normalized)
+  // Convert normalised coords to pixels
   const centerX = (designArea.cx ?? 0.5) * imageDims.width;
   const centerY = (designArea.cy ?? 0.5) * imageDims.height;
 
-  // Use image width as radius reference (keeps radii consistent)
+  // Radii based on image width
   const outerR = (designArea.rOuter ?? 0.25) * imageDims.width;
   const innerR = (designArea.rInner ?? 0.5 * (designArea.rOuter ?? 0.25)) * imageDims.width;
 
-  // Bounding box for the star (square)
+  // Bounding box for absolute positioning
   const left = centerX - outerR;
   const top = centerY - outerR;
-  const size = Math.max(2, outerR * 2); // pixel width/height of wrapper
+  const size = Math.max(2, outerR * 2); // Ensure at least 2px
 
-  // Generate an id for the clipPath (unique per render)
+  // Unique clipPath ID
   const clipId = useMemo(
     () => `star-clip-${Math.random().toString(36).slice(2, 9)}`,
     [designArea?.id ?? Math.random()]
   );
 
-  // Points relative to the wrapper (center is at outerR, outerR)
+  // Points relative to the wrapper (center at outerR, outerR)
   const pointsStr = calculateStarPoints(outerR, outerR, outerR, innerR, points);
 
   return (
@@ -52,7 +67,7 @@ export function StarDesignAreaWrapper({ designArea, imageDims, children }) {
       }}
       className="flex justify-center items-center overflow-hidden rounded-lg"
     >
-      {/* Single SVG: defines clipPath, draws outline, and clips the foreignObject */}
+      {/* SVG: defines star clipPath, draws outline, and clips the foreignObject */}
       <svg
         width={size}
         height={size}
@@ -66,7 +81,7 @@ export function StarDesignAreaWrapper({ designArea, imageDims, children }) {
           </clipPath>
         </defs>
 
-        {/* Star outline (dashed like rectangle) */}
+        {/* Star outline (dashed for consistency with selection tool) */}
         <polygon
           points={pointsStr}
           stroke="black"
@@ -76,15 +91,13 @@ export function StarDesignAreaWrapper({ designArea, imageDims, children }) {
           vectorEffect="non-scaling-stroke"
         />
 
-        {/* Clip group: content inside will be clipped to the star polygon */}
+        {/* Clip group: content will be clipped to star shape */}
         <g clipPath={`url(#${clipId})`}>
           <foreignObject width={size} height={size}>
-            {/* foreignObject content should include the XHTML namespace */}
             <div
               className="w-full h-full flex justify-center items-center"
               style={{ overflow: "hidden" }}
             >
-              {/* children (DesignArea) will be centered and clipped */}
               {children}
             </div>
           </foreignObject>
