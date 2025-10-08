@@ -1,7 +1,7 @@
-// CenterCanvas.jsx
 import { useEffect } from "react";
 import DesignArea from "./DesignArea";
 import calculateStarPoints from "./CalculateStar";
+import { useCustomiserCtx } from "../state/CustomiserProvider";
 
 export default function MainCanvas(props) {
   const {
@@ -15,7 +15,7 @@ export default function MainCanvas(props) {
     canvasTexts,
     canvasImages,
     selectedAngle,
-    zoom = 1,
+    zoom = 1
   } = props;
 
   
@@ -37,6 +37,24 @@ export default function MainCanvas(props) {
   }, [imgRef]);
 
   if (!selectedAngle || !selectedAngle.image) return <div>Loading...</div>;
+
+  function useClearStaleSelection() {
+  const { selectedLayerId, canvasTexts, canvasImages, setSelectedLayerId } = useCustomiserCtx();
+
+  useEffect(() => {
+    if (!selectedLayerId) return;
+
+    const [type, raw] = selectedLayerId.split("-");
+    const id = Number(raw);
+    const exists = type === "text"
+      ? canvasTexts.some(t => t.id === id)
+      : type === "image"
+        ? canvasImages.some(i => i.id === id)
+        : false;
+
+    if (!exists) setSelectedLayerId(null);
+  }, [selectedLayerId, canvasTexts, canvasImages, setSelectedLayerId]);
+}
 
   // Bounding box (in px) used to size/position DesignArea
   const computeBounds = () => {
@@ -61,7 +79,7 @@ export default function MainCanvas(props) {
     }
 
     if (da.shape === "star") {
-      const size = da.rOuter * 2 * imageDims.width; // rOuter relative to image width
+      const size = da.rOuter * 2 * imageDims.width;
       const left = da.cx * imageDims.width - size / 2;
       const top = da.cy * imageDims.height - size / 2;
       return { left, top, width: size, height: size };
@@ -73,7 +91,7 @@ export default function MainCanvas(props) {
   const box = computeBounds();
   const da = selectedAngle.designArea;
 
-  // Visual shape guide (no masking here; pointer-events: none)
+  // Visual shape guide
   const renderGuide = () => {
     if (!da || !imageDims.width) return null;
 
@@ -134,7 +152,7 @@ export default function MainCanvas(props) {
   };
 
   return (
-    <div className="flex-1 flex justify-center items-center relative bg-white">
+    <div className="flex-1 flex justify-center items-center relative bg-white z-1">
       <div
         style={{
           transform: `scale(${zoom})`,
@@ -149,15 +167,15 @@ export default function MainCanvas(props) {
             alt={selectedAngle?.view || "Angle"}
             onLoad={(e) => {
               const el = e.currentTarget;
-              setImageDims({ width: el.clientWidth, height: el.clientHeight }); // instant refresh
+              setImageDims({ width: el.clientWidth, height: el.clientHeight }); 
             }}
             className="max-w-full max-h-full"
           />
 
-          {/* shape-accurate visual guide (no clipping) */}
+          {/* shape-accurate visual guide */}
           {renderGuide()}
 
-          {/* DesignArea overlay (no border here); actual clipping is inside DesignArea */}
+          {/* DesignArea overlay */}
           {box && (
             <div
               className="absolute flex justify-center items-center"

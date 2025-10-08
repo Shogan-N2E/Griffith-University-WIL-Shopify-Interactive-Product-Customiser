@@ -47,6 +47,7 @@ export function CustomiserProvider({ prismaData, children }) {
   const [canvasImages, setCanvasImages] = useState([]);
   const [imageDims, setImageDims] = useState({ width: 0, height: 0 });
   const [zoom, setZoom] = useState(1);
+  const [selection, setSelection] = useState(null);
   const [selectedLayerId, setSelectedLayerId] = useState(null);
 
   // ------------------------------ Undo/Redo --------------------------------

@@ -36,6 +36,7 @@ import useLayerPanel from "./hooks/useLayerPanel";
 import useImageDims from "./hooks/useImageDims";
 import useAllItems from "./hooks/useAllItems";
 import useExportAllAngles from "./hooks/useExportAllAngles";
+import useSelectionSync from "./hooks/useSelectionSync";
 
 // UI
 import FlairBanner from "./components/Banner";
@@ -86,6 +87,7 @@ function Inner() {
   useImageDims(); // track rendered image size (window + observer)
   const { allTextItems, allImageItems } = useAllItems();
   const { exportAllAngles } = useExportAllAngles();
+  const { handleSelectionChange } = useSelectionSync();
 
   // Flatten current canvas items for the LayerPanel’s list with stable labels
   // and IDs that mirror the DesignArea’s internal ids.
@@ -173,7 +175,7 @@ function Inner() {
     canvasImages,
   });
 
-  // 5) Layout
+  // Layout
   return (
     <div className="h-screen flex flex-col bg-white font-inter overflow-hidden">
       <FlairBanner />
@@ -200,7 +202,7 @@ function Inner() {
               disableLayerActions={!selectedLayerId}
             />
 
-            <div className="flex flex-1 min-h-0 h-0">
+            <div className="flex flex-1 min-h-0 h-0 relative isolate">
               {/* Layers sidebar */}
               <LayerPanel
                 showLayerPanel={showLayerPanel}
@@ -225,11 +227,7 @@ function Inner() {
                 setImageDims={setImageDims}
                 designAreaRef={designAreaRef}
                 // Propagates selection from DesignArea to context
-                handleSelectionChange={(selection) => {
-                  if (!selection) return setSelectedLayerId(null);
-                  if (selection.type === "text") setSelectedLayerId(`text-${selection.id}`);
-                  if (selection.type === "image") setSelectedLayerId(`image-${selection.id}`);
-                }}
+                handleSelectionChange={handleSelectionChange}
                 setCanvasTexts={setCanvasTextsWithComplete}
                 setCanvasImages={setCanvasImagesWithComplete}
                 selectedAngle={selectedAngle}
@@ -249,7 +247,7 @@ function Inner() {
           </div>
 
           {/* Right Sidebar (Text styles OR Order/Export info) */}
-          <div className="w-[30rem] bg-white border-l border-gray-200 overflow-y-auto h-full min-h-0 flex flex-col">
+<div className="w-[30rem] bg-white border-l border-gray-200 overflow-y-auto h-full min-h-0 flex flex-col relative z-50">
             {selectedLayerId && selectedLayerId.startsWith("text-") ? (
               <TextStyleSidebar
                 selectedText={canvasTexts.find(t => `text-${t.id}` === selectedLayerId)}

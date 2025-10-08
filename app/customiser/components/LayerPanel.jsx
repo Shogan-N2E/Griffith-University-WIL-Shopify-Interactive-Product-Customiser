@@ -4,7 +4,7 @@ import {
   Type,
 } from "lucide-react";
 import { useEffect } from "react";
-import { useImageUpload } from "./Image";
+import useImageUpload from "./ImageItem/hooks/useImageUpload";
 
 export default function LayerPanel({
   showLayerPanel, // Layer toggle
@@ -34,7 +34,7 @@ export default function LayerPanel({
 
 
   return (
-    <div className="w-48 bg-[#ECDBEF] flex flex-col items-center justify-start relative h-full min-h-0">
+    <div className="w-48 shrink-0 bg-[#ECDBEF] flex flex-col items-center justify-start relative h-full min-h-0 z-40">
     {/* Hidden file input for image upload */}
     {createFileInput(handleImageAdd)}
 

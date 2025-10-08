@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import AddToCartButton from "./AddCartButton";
 import CheckoutButton from "./CheckoutButton";
 import { fetchAddons } from "../utils/ShopifyFetch_Storefront";
+import { countLayersFromArrays, calcAllTotals, formatMoney } from "../utils/pricing";
 
 export default function InformationSidebar({ 
   variant,
@@ -10,6 +11,7 @@ export default function InformationSidebar({
   allTextItems = [],
   allImageItems = [],
   prepareExports, 
+  useAddonPricing = false,
 }) {
   const [quantity, setQuantity] = useState(1);
   const [addons, setAddons] = useState({ text: null, image: null });
@@ -28,8 +30,9 @@ export default function InformationSidebar({
     }
   }, []);
 
-  // fetch add-ons by title
+  // fetch add-ons by title (ONLY when using add-on pricing)
   useEffect(() => {
+    if (!useAddonPricing) return;
     let mounted = true;
     (async () => {
       try {
@@ -41,7 +44,7 @@ export default function InformationSidebar({
       }
     })();
     return () => { mounted = false; };
-  }, []);
+  }, [useAddonPricing]);
 
   const basePrice = useMemo(() => {
     const n = parseFloat(product?.basePrice ?? 0);
@@ -56,28 +59,28 @@ export default function InformationSidebar({
     ? allImageItems
     : (displayLayers || []).filter(l => l.type === "image");
 
-  const textCount = textLayers.length;
-  const imageCount = imageLayers.length;
+  const { textCount, imageCount } = countLayersFromArrays(textLayers, imageLayers);
 
-  const addonTextPrice = addons.text?.price ?? 0;
-  const addonImagePrice = addons.image?.price ?? 0;
+  const addonTextPrice  = useAddonPricing ? (addons.text?.price  ?? 0) : 0;
+  const addonImagePrice = useAddonPricing ? (addons.image?.price ?? 0) : 0;
 
-  const perUnitSubtotal = basePrice
-    + (textCount * addonTextPrice)
-    + (imageCount * addonImagePrice);
-
-  const orderSubtotal = (perUnitSubtotal * quantity).toFixed(2);
-
-  const priceBreakdown = [
-    { label: "Base Price", value: basePrice },
-    ...(textCount > 0 && addons.text
-      ? [{ label: `Text Add-ons (${textCount}×$${addonTextPrice.toFixed(2)})`, value: textCount * addonTextPrice }]
-      : []),
-    ...(imageCount > 0 && addons.image
-      ? [{ label: `Image Add-ons (${imageCount}×$${addonImagePrice.toFixed(2)})`, value: imageCount * addonImagePrice }]
-      : []),
-  ];
-
+  const pricing = useMemo(() => {
+    if (!useAddonPricing) {
+      return {
+        perUnitSubtotal: basePrice,
+        orderSubtotal: basePrice * quantity,
+      };
+    }
+    return calcAllTotals({
+      basePrice,
+      quantity,
+      textCount,
+      imageCount,
+      addonTextPrice,
+      addonImagePrice,
+    });
+  }, [useAddonPricing, basePrice, quantity, textCount, imageCount, addonTextPrice, addonImagePrice]);
+  
   return (
     <div className="p-6 flex flex-col justify-between h-full">
       {/* Product Info */}
@@ -92,7 +95,7 @@ export default function InformationSidebar({
         ))}
 
         <div className="text-xl text-gray-800 font-semibold mt-2 mb-1">
-          ${basePrice.toFixed(2)}
+          ${formatMoney(basePrice)}
           <span className="text-sm text-gray-800 font-normal"> EACH</span>
         </div>
       </div>
@@ -138,34 +141,38 @@ export default function InformationSidebar({
 
 
 
-      {/* Addon Costs */}
-      <div className="mb-4">
-        <h3 className="font-extrabold text-gray-900 mb-2 text-lg">Addon Costs</h3>
-        {loadingAddons && <div className="text-sm text-gray-500">Loading add-on prices…</div>}
-        {!loadingAddons && (
-          <>
-            {textCount > 0 && addons.text && (
-              <div className="text-sm text-purple-700 mb-2">
-                +${addonTextPrice.toFixed(2)} per text × {textCount} = <b>${(textCount * addonTextPrice).toFixed(2)}</b>
-              </div>
-            )}
-            {imageCount > 0 && addons.image && (
-              <div className="text-sm text-blue-700 mb-2">
-                +${addonImagePrice.toFixed(2)} per image × {imageCount} = <b>${(imageCount * addonImagePrice).toFixed(2)}</b>
-              </div>
-            )}
-            {(textCount === 0 && imageCount === 0) && (
-              <div className="text-sm text-gray-600">No add-ons detected.</div>
-            )}
-          </>
-        )}
-      </div>
+      {/* Addon Costs (only when pricing is enabled) */}
+      {useAddonPricing && (
+        <div className="mb-4">
+          <h3 className="font-extrabold text-gray-900 mb-2 text-lg">Addon Costs</h3>
+          {loadingAddons && <div className="text-sm text-gray-500">Loading add-on prices…</div>}
+          {!loadingAddons && (
+            <>
+              {textCount > 0 && addons.text && (
+                <div className="text-sm text-purple-700 mb-2">
+                  +${formatMoney(addonTextPrice)} per text × {textCount} = <b>${formatMoney(textCount * addonTextPrice)}</b>
+                </div>
+              )}
+              {imageCount > 0 && addons.image && (
+                <div className="text-sm text-blue-700 mb-2">
+                  +${formatMoney(addonImagePrice)} per image × {imageCount} = <b>${formatMoney(imageCount * addonImagePrice)}</b>
+                </div>
+              )}
+              {(textCount === 0 && imageCount === 0) && (
+                <div className="text-sm text-gray-600">No add-ons detected.</div>
+              )}
+            </>
+          )}
+        </div>
+      )}
 
       {/* Price Summary + Actions */}
       <div className="border-t border-gray-200 pt-6 relative">
         <div className="flex justify-around items-center mb-4">
           <span className="text-sm text-gray-600">{quantity}EA</span>
-          <span className="text-xl font-bold text-gray-900">${orderSubtotal}</span>
+          <span className="text-xl font-bold text-gray-900">
+            ${formatMoney(pricing?.orderSubtotal ?? basePrice * quantity)}
+          </span>
         </div>
 
       {isEmbedded && (
@@ -174,9 +181,10 @@ export default function InformationSidebar({
             variantId={variant}
             quantity={parseInt(quantity, 10)}
             layers={[...textLayers, ...imageLayers]}
-            addonTextVariantId={addons.text?.variantId || null}
-            addonImageVariantId={addons.image?.variantId || null}
+            addonTextVariantId={useAddonPricing ? (addons.text?.variantId || null) : null}
+            addonImageVariantId={useAddonPricing ? (addons.image?.variantId || null) : null}
             onBeforeAdd={prepareExports}
+            useAddonPricing={useAddonPricing}
           />
           
         </div>

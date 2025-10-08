@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { countLayersGeneric } from "../utils/pricing"
 
 export default function AddToCartButton({
   variantId,
@@ -7,6 +8,7 @@ export default function AddToCartButton({
   addonTextVariantId = null,
   addonImageVariantId = null,
   onBeforeAdd,
+  useAddonPricing = false
 }) {
   const [showPopup, setShowPopup] = useState(false);
   const [error, setError] = useState("");
@@ -28,14 +30,10 @@ export default function AddToCartButton({
       if (submitting) return;
       setSubmitting(true);
 
-      // Build counts from your current layer list
-      const textLayers = layers.filter((l) => l.type === "text");
-      const imageLayers = layers.filter((l) => l.type === "image");
-      const textCount = textLayers.length;
-      const imageCount = imageLayers.length;
+      const { textCount, imageCount } = countLayersGeneric(layers);
       const q = Math.max(1, parseInt(quantity, 10) || 1);
 
-      // 1) PREPARE EXPORTS (runs your multi-angle export and returns { designId, urls })
+      // PREPARE EXPORTS (runs your multi-angle export and returns { designId, urls })
      let designId = `design-${Date.now()}`;
      let urls = [];
      if (typeof onBeforeAdd === "function") {
@@ -69,22 +67,21 @@ export default function AddToCartButton({
           id: gidToNumeric(variantId),
           quantity: q,
           properties: {
-            "Custom Designs": layers.map((l) => `${l.type} - ${l.name}`).join(", "),
             "Design ID": designId,
             ...summaryProp,
             ...urlProps,
           },
         });
 
-        // Aggregate add-ons (cleaner cart). If you prefer one line per layer, push one per layer instead.
-        if (addonTextVariantId && textCount > 0) {
+        // Add-on lines ONLY when add-on pricing is enabled
+        if (useAddonPricing && addonTextVariantId && textCount > 0) {
           items.push({
             id: gidToNumeric(addonTextVariantId),
             quantity: textCount * q,
             properties: { "Addon Type": "Text", Count: String(textCount) },
           });
         }
-        if (addonImageVariantId && imageCount > 0) {
+        if (useAddonPricing && addonImageVariantId && imageCount > 0) {
           items.push({
             id: gidToNumeric(addonImageVariantId),
             quantity: imageCount * q,

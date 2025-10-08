@@ -23,7 +23,7 @@ export default function AngleSelector({ views = [], images = [], selectedIndex =
   const sel = typeof selectedIndex === "number" && selectedIndex >= 0 ? selectedIndex : 0;
 
   return (
-    <div className="w-48 bg-[#ECDBEF] flex flex-col items-center justify-center relative h-full min-h-0">
+    <div className="w-48 bg-[#ECDBEF] flex flex-col items-center justify-center relative h-full min-h-0 z-49">
       <div className="flex flex-col items-center w-full h-full justify-center">
         <div className="flex flex-col items-center w-full h-full justify-between gap-0 py-8">
           {displayItems.map(({ view, image }, i) => {
