@@ -1,40 +1,37 @@
 ## Software Requirements
 Nodejs Latest LTS Version  
 Shopify CLI  
-Shopify Partner Account and Development Store  
+Shopify Partner Account and Store  
 
 ## Development Instructions
-Clone the repository  
+Clone the repository/Extract files  
 Generate your config file - `shopify app config link`  
 Install project dependencies - `npm install`  
-Run local dev server - `shopify app dev`
+Use the example-shopify.app.toml to set up the app permissions in your app.toml  
+Deploy the permission changes - `shopify app build`  
+                                `shopify app deploy`  
+Run local dev server - `shopify app dev`  
 
-## Create new development app in admin dashboard with following access scopes:  
-unauthenticated_read_product_listings, unauthenticated_write_checkouts, unauthenticated_read_checkouts  
+## Generate Storefront API app with the following access scopes:  
+unauthenticated_read_product_listings, unauthenticated_write_checkouts, unauthenticated_read_checkouts   
 
-## Generate Storefront API access token and insert into following code in the .env file, 
-## if .env file doesnt exist, create one in root directory  
+## Retrieve the Storefront API access token from that app and insert the following in the .env file:  
+## (if .env file doesnt exist, create one in root directory)  
 VITE_SHOPIFY_APP_URL=<Store URL>  
 VITE_SHOPIFY_PUBLIC_ACCESS_TOKEN=<Storefront API access token>  
+  
+  
+  
+## DEVELOPMENT STORES/ NO DOMAIN  
+Development Stores require a password  
+All stores require a domain  
 
-## Checkout redirect requires a password:  
+## Storefront Password  
 In shopify admin dashboard:  
 Sales channels-> Online Store -> Preferences  
-use this password when prompted when checking out   
+Use this password when prompted  
 
-## shopify.app.toml( Order important)
-
-[access.admin]
-embedded_app_direct_api_access = true
-
-[access.storefront]
-embedded_app_direct_api_access = true
-
-[access_scopes]  
-# Learn more at https://shopify.dev/docs/apps/tools/cli/configuration#access_scopes  
-scopes = "read_cart_transforms, read_products, unauthenticated_read_checkouts, unauthenticated_write_checkouts write_cart_transforms, write_products, unauthenticated_read_product_listings"
-
-## Serving Embedded App
+## Bypass domain requirement
 Install Ngrok and create account  
 Add ngrok token to your pc - `ngrok config add-authtoken <token>`  
 Start ngrok server - `ngrok http <port>`  

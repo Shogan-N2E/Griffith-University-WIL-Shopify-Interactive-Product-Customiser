@@ -1,0 +1,42 @@
+# Learn more about configuring your app at https://shopify.dev/docs/apps/tools/cli/configuration
+
+Generate your app toml with `shopify app config link` then paste the information under the line
+into your generated toml file.
+
+client_id =
+name = 
+application_url =
+
+PASTE ALL BELOW INTO YOUR TOML - overwrite everything but the things above this line
+__________________________________________________________________________________________________
+embedded = true
+
+[access.admin]
+embedded_app_direct_api_access = true
+
+[access.storefront]
+embedded_app_direct_api_access = true
+
+[build]
+automatically_update_urls_on_dev = true
+
+[webhooks]
+api_version = "2025-07"
+
+  [[webhooks.subscriptions]]
+  topics = [ "app/uninstalled" ]
+  uri = "/webhooks/app/uninstalled"
+
+  [[webhooks.subscriptions]]
+  topics = [ "app/scopes_update" ]
+  uri = "/webhooks/app/scopes_update"
+
+[access_scopes]
+# Learn more at https://shopify.dev/docs/apps/tools/cli/configuration#access_scopes
+scopes = "read_cart_transforms, read_products, unauthenticated_read_checkouts, unauthenticated_write_checkouts, write_cart_transforms, write_products, unauthenticated_read_product_listings"
+
+[auth]
+redirect_urls = [ "https://example.com/api/auth" ]
+
+[pos]
+embedded = false
