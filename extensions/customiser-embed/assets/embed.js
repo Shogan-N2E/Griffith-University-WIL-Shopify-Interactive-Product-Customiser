@@ -1,3 +1,17 @@
+/**
+  * Customiser App Embed
+  * --------------------
+  * Injects a "Customise" button into product pages (if tagged "customiser-enabled").
+  * - Button launches a modal with iframe pointing to app resolver.
+  * - Communicates with iframe via postMessage.
+  * - Handles Add-to-Cart and Checkout requests from iframe.
+  * - Auto-wires into Shopify product forms, even across re-renders.
+  *
+  * Dev notes:
+  * - Requires window.CUSTOMISER_APP_URL to be set (see app-embed.liquid)
+  * - Disable CUSTOMISER_DEBUG in production.
+  */
+
 (() => {
   const LOG = (...a) => (window.CUSTOMISER_DEBUG ? console.log("[Customiser Embed]", ...a) : void 0);
 
@@ -7,7 +21,7 @@
   const BYPASS = "ngrok-skip-browser-warning=true"; // harmless on prod
 
   if (!APP_URL) {
-    console.warn("[Customiser Embed] window.CUSTOMISER_APP_URL not set");
+    console.error("[Customiser Embed] window.CUSTOMISER_APP_URL not set");
   }
 
   // --- in embed.js, near top-level ---
@@ -134,7 +148,7 @@ window.addEventListener("message", async (e) => {
     btn.style.cssText = `
       display:inline-flex; align-items:center; justify-content:center; gap:.5rem;
       height:48px; padding:0 16px; border-radius:9999px; border:2px solid #111;
-      background:#fff; color:#111; font-weight:600; cursor:not-allowed; opacity:.5; 
+      background:#fff; color:#111; font-weight:600; cursor:not-allowed; opacity:.5;
       margin-left:8px; margin-bottom:20px;
     `;
     btn.addEventListener("click", () => {

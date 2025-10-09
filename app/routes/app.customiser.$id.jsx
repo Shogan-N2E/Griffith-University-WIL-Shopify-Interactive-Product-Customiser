@@ -1,5 +1,5 @@
 import { useLoaderData } from "@remix-run/react";
-import { getProductById } from "../designer/designer/utils/PrismaFetch";
+import { getProductById } from "../designer/utils/PrismaFetch";
 import CustomiserApp from "../customiser/CustomiserApp";
 
 

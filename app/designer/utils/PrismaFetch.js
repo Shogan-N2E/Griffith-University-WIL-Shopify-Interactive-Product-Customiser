@@ -1,5 +1,5 @@
 // Import the Prisma client instance configured in db.server
-import prisma from "../../../db.server";
+import prisma from "../../db.server";
 
 // Fetch all customisable products from the database
 export async function getProducts() {

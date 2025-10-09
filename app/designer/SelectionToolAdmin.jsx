@@ -1,10 +1,15 @@
 import { useRef, useState, useEffect } from "react";
-import calculateStarPoints from "../../customiser/components/CalculateStar";
+
+import calculateStarPoints from "../customiser/components/CalculateStar";
+
+
 /**
  * SelectionToolAdmin
  *
- * Renders an image with a draggable selection box (click + drag).
- * Allows an admin to select and normalize a rectangular area of an image.
+ * An admin tool for selecting areas of an image. Supports:
+ *  - Rectangle
+ *  - Ellipse
+ *  - Star
  *
  * Props:
  * - imageSrc: source URL for the image
@@ -12,17 +17,18 @@ import calculateStarPoints from "../../customiser/components/CalculateStar";
  * - initialBox: optional normalized box ({ x, y, width, height }) to preload
  */
 export default function SelectionToolAdmin({ imageSrc, onSelectBox, initialBox }) {
-  const imgRef = useRef(null); // reference to the <img> DOM element
+  const imgRef = useRef(null); // reference to the <img> element
 
-  //-----Interaction states-----
- const [isDragging, setIsDragging] = useState(false);
-  const [start, setStart] = useState({ x: 0, y: 0 });
+  const [isDragging, setIsDragging] = useState(false);
+  const [start, setStart] = useState({ x: 0, y: 0 });  // Initial mouse-down position
   const [box, setBox] = useState(initialBox || null); // rectangle or ellipse
   const [shape, setShape] = useState(initialBox?.shape || "rectangle"); // "rectangle" | "ellipse" | "star"
-  
-  const STARPOINTS = 5; //How many points on star selector
-    
-  // Convert percentage box to pixels whenever initialBox changes
+
+
+  const STAR_POINTS = 5; // Number of points on star shape
+
+
+  // Convert normalised initialBox to pixel values when initialBox changes
   useEffect(() => {
     if (!initialBox || !imgRef.current) {
       setBox(null);
@@ -30,45 +36,45 @@ export default function SelectionToolAdmin({ imageSrc, onSelectBox, initialBox }
     }
     const rect = imgRef.current.getBoundingClientRect();
 
-    if (initialBox.shape === "ellipse") {
-      setBox({
-        cx: initialBox.cx * rect.width,
-        cy: initialBox.cy * rect.height,
-        rx: initialBox.rx * rect.width,
-        ry: initialBox.ry * rect.height,
-      });
-    } else if (initialBox.shape === "star") {
-      setBox({
-        cx: initialBox.cx * rect.width,
-        cy: initialBox.cy * rect.height,
-        rOuter: initialBox.rOuter * rect.width,
-        rInner: initialBox.rInner * rect.width,
-        points: STARPOINTS,
-      });
-    } else {
-      setBox({
-        x: initialBox.x * rect.width,
-        y: initialBox.y * rect.height,
-        width: initialBox.width * rect.width,
-        height: initialBox.height * rect.height,
-      });
+    switch (initialBox.shape) {
+      case "ellipse":
+        setBox({
+          cx: initialBox.cx * rect.width,
+          cy: initialBox.cy * rect.height,
+          rx: initialBox.rx * rect.width,
+          ry: initialBox.ry * rect.height,
+        });
+        break;
+
+      case "star":
+        setBox({
+          cx: initialBox.cx * rect.width,
+          cy: initialBox.cy * rect.height,
+          rOuter: initialBox.rOuter * rect.width,
+          rInner: initialBox.rInner * rect.width,
+          points: STAR_POINTS,
+        });
+        break;
+
+      default: // rectangle
+        setBox({
+          x: initialBox.x * rect.width,
+          y: initialBox.y * rect.height,
+          width: initialBox.width * rect.width,
+          height: initialBox.height * rect.height,
+        });
     }
   }, [initialBox]);
 
 
+  // HANDLERS
   const handleShapeChange = (e) => {
-    const newShape = e.target.value;
-    setShape(newShape);
-    setBox(null); // clear previous selection if any
+    setShape(e.target.value);
+    setBox(null); // clear previous selection when changing shape
   };
 
-  /*
-  -----Mouse Click Down Handler-----
-   * Start a new selection.
-   * Records image dimensions, drag start position, and resets current box.
-   */
   const handleMouseDown = (e) => {
-    // Get image dimensions.
+    if (!imgRef.current) return;
     const rect = imgRef.current.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
@@ -78,11 +84,6 @@ export default function SelectionToolAdmin({ imageSrc, onSelectBox, initialBox }
     setIsDragging(true);
   }
 
-  /**
-  -----Mouse Drag Handler-----
-   * Mouse Move: Update selection box while dragging.
-   * Creates a new box (in pixels) and sends normalized box via onSelectBox callback.
-   */
 const handleMouseMove = (e) => {
     if (!isDragging || !imgRef.current) return;
 
@@ -99,15 +100,14 @@ const handleMouseMove = (e) => {
       };
       setBox(newBox);
 
-      if (onSelectBox) {
-        onSelectBox({
-          shape: "rectangle",
-          x: newBox.x / rect.width,
-          y: newBox.y / rect.height,
-          width: newBox.width / rect.width,
-          height: newBox.height / rect.height,
-        });
-      }
+      onSelectBox?.({
+        shape: "rectangle",
+        x: newBox.x / rect.width,
+        y: newBox.y / rect.height,
+        width: newBox.width / rect.width,
+        height: newBox.height / rect.height,
+      });
+
     } else if (shape === "ellipse") {
       const cx = (start.x + x) / 2;
       const cy = (start.y + y) / 2;
@@ -117,80 +117,58 @@ const handleMouseMove = (e) => {
       const newEllipse = { cx, cy, rx, ry };
       setBox(newEllipse);
 
-      if (onSelectBox) {
-        onSelectBox({
-          shape: "ellipse",
-          cx: cx / rect.width,
-          cy: cy / rect.height,
-          rx: rx / rect.width,
-          ry: ry / rect.height,
-        });
-      }
+      onSelectBox?.({
+        shape: "ellipse",
+        cx: cx / rect.width,
+        cy: cy / rect.height,
+        rx: rx / rect.width,
+        ry: ry / rect.height,
+      });
+
     } else if (shape === "star") {
       const cx = start.x;
       const cy = start.y;
       const rOuter = Math.hypot(x - start.x, y - start.y);
       const rInner = rOuter * 0.5;
-      const points = STARPOINTS;
-      const newStar = { cx, cy, rOuter, rInner, points };
+
+      const newStar = { cx, cy, rOuter, rInner, points: STAR_POINTS };
       setBox(newStar);
-      if (onSelectBox) {
-        onSelectBox({
-          shape: "star",
-          cx: cx / rect.width,
-          cy: cy / rect.height,
-          rOuter: rOuter / rect.width,
-          rInner: rInner / rect.width,
-          points,
-        });
-      }
+
+      onSelectBox?.({
+        shape: "star",
+        cx: cx / rect.width,
+        cy: cy / rect.height,
+        rOuter: rOuter / rect.width,
+        rInner: rInner / rect.width,
+        points: STAR_POINTS,
+      });
     }
   };
 
-  /*
-  -----End dragging interaction-----
-   */
   const handleMouseUp = () => {
     setIsDragging(false);
   };
 
-  //-----Render-----
   return (
     <div>
-      {/* Mode toggle */}
+      {/* Shape selection controls */}
       <div style={{ marginBottom: "10px" }}>
-        <label>
-          <input
-            type="radio"
-            name="selectionMode"
-            value="rectangle"
-            checked={shape === "rectangle"}
-            onChange={handleShapeChange}
-          />
-          Rectangle
-        </label>
-        <label style={{ marginLeft: "10px" }}>
-          <input
-            type="radio"
-            name="selectionMode"
-            value="ellipse"
-            checked={shape === "ellipse"}
-            onChange={handleShapeChange}
-          />
-          Ellipse
-        </label>
-        <label style={{ marginLeft: "10px" }}>
-          <input
-            type="radio"
-            name="selectionMode"
-            value="star"
-            checked={shape === "star"}
-            onChange={handleShapeChange}
-          />
-          Star
-        </label>
+        {["rectangle", "ellipse", "star"].map((s) => (
+          <label key={s} style={{ marginLeft: s === "rectangle" ? 0 : "10px" }}>
+            <input
+              type="radio"
+              name="selectionMode"
+              value={s}
+              checked={shape === s}
+              onChange={handleShapeChange}
+            />
+            {s.charAt(0).toUpperCase() + s.slice(1)}
+          </label>
+        ))}
       </div>
 
+
+      {/* Image + overlay */}
       <div
         style={{ position: "relative", display: "inline-block" }}
         onMouseDown={handleMouseDown}
@@ -200,9 +178,12 @@ const handleMouseMove = (e) => {
         <img
           ref={imgRef}
           src={imageSrc}
+          alt="Selection target"
           style={{ width: 600, height: "auto", display: "block", userSelect: "none" }}
           draggable={false}
         />
+
+        {/* Render selection overlay */}
         {box &&
           (shape === "rectangle" ? (
             <div
@@ -253,4 +234,3 @@ const handleMouseMove = (e) => {
     </div>
   );
 }
-

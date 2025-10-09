@@ -20,8 +20,6 @@ unauthenticated_read_product_listings, unauthenticated_write_checkouts, unauthen
 VITE_SHOPIFY_APP_URL=<Store URL>  
 VITE_SHOPIFY_PUBLIC_ACCESS_TOKEN=<Storefront API access token>  
   
-  
-  
 ## DEVELOPMENT STORES/ NO DOMAIN  
 Development Stores require a password  
 All stores require a domain  
@@ -38,3 +36,9 @@ Start ngrok server - `ngrok http <port>`
 Edit file `extensions/customiser-embed/blocks/app-embed.liquid` and add in your ngrok url  
 Run local dev server through ngrok - `shopify app dev --tunnel-url=<ngrok_url>:<port>`  
 Enable embedded app on dev store - Online Store -> Themes -> Customise -> App Embeds -> Enable 
+
+## Setting for features  
+Create product with name `ADD-ON: Text` and `ADD-ON: Image` for additional design costs  
+(ensure `useAddonPricing = true` in app\customiser\components\InformationSidebar.jsx)  
+
+Customiser is restricted to products marked with a `customiser-enabled` tag, which can added to products from the edit product page in the shopify admin dashboard.
