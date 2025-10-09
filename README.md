@@ -42,3 +42,14 @@ Create product with name `ADD-ON: Text` and `ADD-ON: Image` for additional desig
 (ensure `useAddonPricing = true` in app\customiser\components\InformationSidebar.jsx)  
 
 Customiser is restricted to products marked with a `customiser-enabled` tag, which can added to products from the edit product page in the shopify admin dashboard.
+
+## Export Design PNGs
+Handled in app\routes\api.svgconvert.js, change location to send the designs to another destination.  
+
+## Example Store (running locally off dev pc so uptime limited)
+Shopify Admin Dashboard
+Email: FlaireDemo@protonmail.com  
+Password: m3gsfty9ZXGQSVj  
+Storefront Password: paufah  
+
+For Troubleshooting, email Zoe Waters, ZoeWaters21@protonmail.com  
