@@ -1,6 +1,49 @@
+/**
+ * ColorPicker.jsx
+ * ----------------------------------------------------------------------------
+ * PURPOSE
+ *  Color picker for text color (or any hex color field).
+ *  Supports:
+ *    - SV (saturation/value) square tied to the current hue
+ *    - Hue slider
+ *    - Recent swatches
+ *    - Hex input (#RRGGBB / #RGB)
+ *    - Optional native EyeDropper (Chrome/Edge)
+ *
+ * PROPS
+ *  - value:    string (default "#000000")
+ *              Current color in hex (#RRGGBB or #RGB). Mirrors into local UI.
+ *  - onChange: (hex: string) => void
+ *              Called whenever the user picks a new color from SV/Hue, clicks
+ *              a swatch, types valid hex and commits, or uses the eyedropper.
+ *  - label:    string (default "Color")
+ *              Section heading shown above the control.
+ *
+ * BEHAVIOUR & STATE
+ *  - Maintains local indicators for hue position, SV cursor, and hex text box.
+ *  - `recent` list keeps up to 8 most-recent hex codes, newest first.
+ *  - Emits changes via `onChange` and updates `recent` on every valid pick.
+ *  - On external `value` change, only the hex input is mirrored; hue/SV
+ *    positions are not back-calculated (best-effort comment retained).
+ *
+ * ACCESSIBILITY
+ *  - Swatches are buttons with visible labels via title attribute.
+ *  - Hue/SV controls are mouse-driven; consider adding keyboard support if
+ *    required (out-of-scope for this minimal picker).
+ *
+ * NOTES
+ *  - EyeDropper API requires Chromium-based browsers (Chrome 95+, Edge 95+).
+ *    The control gracefully alerts when unsupported.
+ *  - HSV<->RGB helpers are intentionally local and minimal.
+ */
+
 import { useEffect, useMemo, useState } from "react";
 
-/** HSV helpers */
+/** HSV helpers ---------------------------------------------------------------*/
+/**
+ * Convert HSV (h in [0..360), s,v in [0..1]) to RGB {r,g,b} in [0..255].
+ * This is used for sampling the SV square (given currentHue) and hue updates.
+ */
 function hsvToRgb(h, s, v) {
   const c = v * s;
   const x = c * (1 - Math.abs((h / 60) % 2 - 1));
@@ -17,30 +60,42 @@ function hsvToRgb(h, s, v) {
   b = Math.round((b + m) * 255);
   return { r, g, b };
 }
+
+/**
+ * Convert RGB {r,g,b} in [0..255] to hex "#rrggbb".
+ */
 function rgbToHex({ r, g, b }) {
   return `#${r.toString(16).padStart(2,"0")}${g.toString(16).padStart(2,"0")}${b.toString(16).padStart(2,"0")}`;
 }
 
 export default function ColorPicker({ value = "#000000", onChange, label = "Color" }) {
+  // Recent swatches (most recent first)
   const [recent, setRecent] = useState(["#ffffff","#000000","#808080","#0000ff","#00ff00","#ff0000"]);
+  // Hex text box (without the leading '#'); mirrors `value`
   const [hex, setHex] = useState(value.replace("#",""));
+  // Hue angle in degrees (0..360)
   const [currentHue, setCurrentHue] = useState(180);
-  const [svPos, setSvPos] = useState({ x: 0, y: 100 }); // (%)
+  // SV square cursor position in percentages (0..100)
+  const [svPos, setSvPos] = useState({ x: 0, y: 100 });
+  // Hue slider cursor position in percentage (0..100)
   const [huePos, setHuePos] = useState(50);
+  // Eyedropper visual state (active/inactive)
   const [eyedrop, setEyedrop] = useState(false);
 
-  // update internal when parent value changes
+  // Keep local hex input in sync with `value` from parent
   useEffect(() => {
     setHex(value.replace("#",""));
   }, [value]);
 
-  // Map current hue to color for the big area background
+  // Background color of the SV area based on current hue (full S and V)
   const hueColor = useMemo(() => {
     const { r, g, b } = hsvToRgb(currentHue, 1, 1);
     return `rgb(${r}, ${g}, ${b})`;
   }, [currentHue]);
 
-  // Apply color helper
+  /**
+   * Emit a new hex color to parent and push into recent list (de-duplicated).
+   */
   const emit = (hexStr) => {
     onChange && onChange(hexStr);
     setRecent((prev) => {
@@ -49,6 +104,11 @@ export default function ColorPicker({ value = "#000000", onChange, label = "Colo
     });
   };
 
+  /**
+   * Mouse click handler for the SV square:
+   *  - Computes normalized x (saturation) and y (value) from click position.
+   *  - Updates cursor and emits the resulting hex for the current hue.
+   */
   const pickFromSV = (e) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const x = Math.min(Math.max((e.clientX - rect.left) / rect.width, 0), 1);
@@ -59,6 +119,11 @@ export default function ColorPicker({ value = "#000000", onChange, label = "Colo
     setHex(rgbToHex({ r, g, b }).slice(1));
   };
 
+  /**
+   * Mouse click handler for the hue slider:
+   *  - Maps x to [0..360) degrees.
+   *  - Recomputes the final color using the existing SV cursor.
+   */
   const pickHue = (e) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const x = Math.min(Math.max((e.clientX - rect.left) / rect.width, 0), 1);
@@ -72,6 +137,11 @@ export default function ColorPicker({ value = "#000000", onChange, label = "Colo
     setHex(rgbToHex({ r, g, b }).slice(1));
   };
 
+  /**
+   * Attempt to use the native EyeDropper API if available.
+   *  - Shows an alert if unsupported.
+   *  - On success, emits `res.sRGBHex` to parent and updates recents.
+   */
   const tryEyeDropper = async () => {
     if (!("EyeDropper" in window)) {
       alert("This browser does not support the eye dropper feature. Please use Chrome 95+ or Edge 95+.");
@@ -83,21 +153,21 @@ export default function ColorPicker({ value = "#000000", onChange, label = "Colo
       const res = await eye.open();
       if (res?.sRGBHex) emit(res.sRGBHex);
     } catch (_) {
-      // cancelled
+      // user canceled or API error — silently ignore
     } finally {
       setEyedrop(false);
     }
   };
 
-  // Initialize indicators to current color
+  // Initial indicator setup (left as best-effort; see note above)
   useEffect(() => {
-    // best-effort: keep hue unchanged; place SV using perceived value
-    // (you were using a hex→HSV that preserved currentHue)
-    // We'll leave hue default and just update hex field.
+    // Keeping hue/SV positions from external hex is intentionally omitted
+    // for simplicity; hex field is the single source mirrored from parent.
   }, []);
 
   return (
     <div>
+      {/* Header + recent swatches */}
       <div className="flex items-center justify-between mb-3">
         <h3 className="text-xl font-bold text-gray-900">{label}</h3>
         <div className="flex gap-2">
@@ -114,7 +184,7 @@ export default function ColorPicker({ value = "#000000", onChange, label = "Colo
       </div>
 
       <div className="space-y-4">
-        {/* SV Area */}
+        {/* SV Area: saturation (left→right), value/brightness (top→bottom) */}
         <div
           className="relative w-full h-48 rounded-lg overflow-hidden cursor-crosshair"
           style={{
@@ -124,13 +194,14 @@ export default function ColorPicker({ value = "#000000", onChange, label = "Colo
           }}
           onClick={pickFromSV}
         >
+          {/* SV cursor indicator */}
           <div
             className="absolute w-4 h-4 border-2 border-white rounded-full shadow-lg pointer-events-none"
             style={{ left: `${svPos.x}%`, top: `${svPos.y}%`, transform: "translate(-50%, -50%)" }}
           />
         </div>
 
-        {/* Hue */}
+        {/* Hue slider (0..360) with a handle indicating currentHue */}
         <div
           className="relative w-full h-6 rounded-full overflow-hidden cursor-pointer"
           style={{
@@ -139,15 +210,19 @@ export default function ColorPicker({ value = "#000000", onChange, label = "Colo
           }}
           onClick={pickHue}
         >
+          {/* Hue handle */}
           <div
             className="absolute w-4 h-4 bg-white border-2 border-gray-300 rounded-full shadow-lg pointer-events-none"
             style={{ left: `${huePos}%`, top: "50%", transform: "translate(-50%, -50%)" }}
           />
         </div>
 
-        {/* Preview + Hex + Eyedropper */}
+        {/* Current color preview + hex input + eyedropper trigger */}
         <div className="flex items-center gap-3">
+          {/* Live preview swatch reflecting `value` from parent */}
           <div className="w-12 h-12 rounded-full border-2 border-gray-200" style={{ backgroundColor: value }} />
+
+          {/* Hex input (accepts 3 or 6 hex digits; commit on Enter/Blur) */}
           <div className="flex items-center flex-1 border-2 border-black rounded-full px-4 py-2.5">
             <span className="text-gray-500 font-mono text-lg mr-2">#</span>
             <input
@@ -177,6 +252,8 @@ export default function ColorPicker({ value = "#000000", onChange, label = "Colo
               maxLength={6}
             />
           </div>
+
+          {/* Eyedropper (native API) */}
           <div
             className={`px-4 py-3.5 border-2 rounded-full flex items-center justify-center bg-white hover:bg-gray-50 cursor-pointer ${
               eyedrop ? "bg-blue-100 border-blue-500" : "border-black"

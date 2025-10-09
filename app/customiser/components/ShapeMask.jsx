@@ -3,11 +3,38 @@ import { useId, memo } from "react";
 import calculateStarPoints from "./CalculateStar";
 
 /**
- * get bounding box in *pixels* for a normalized designArea
- * (x,y,w,h for rect; ellipse/star return the rect that fully contains the shape)
+ * ShapeMaskSVG
+ * ----------------------------------------------------------------------------
+ * PURPOSE
+ *  Render a vector clipping mask that matches the current design area
+ *  (rectangle / ellipse / star) and host interactive children (e.g. <DesignArea/>)
+ *  inside a clipped <foreignObject>.
+ *
+ * PROPS
+ *  - imageDims: { width: number, height: number }  // base image client px
+ *  - designArea: normalized shape definition:
+ *      rectangle: { shape: "rectangle", x, y, w, h }                 // 0..1
+ *      ellipse:   { shape: "ellipse",   cx, cy, rx, ry }             // 0..1
+ *      star:      { shape: "star",      cx, cy, rOuter[, rInner], points }
+ *                 • rOuter, rInner are expressed relative to image WIDTH.
+ *                 • rInner defaults to 0.5 * rOuter if omitted.
+ *  - showOutline?: boolean (draw a dashed outline around the clipping region)
+ *  - children: ReactNode (typically the interactive DesignArea)
+ *
+ * BEHAVIOR
+ *  - Uses <clipPath clipPathUnits="userSpaceOnUse"> so coordinates are in px.
+ *  - The outer <svg> sets pointer-events: none to avoid eating events; the
+ *    <foreignObject> explicitly re-enables pointer events for interactivity.
+ *
+ * EXPORT/RUNTIME PARITY
+ *  - Since the same geometry defines both the clipPath and the preview outline,
+ *    what users see is exactly what gets exported/rasterized upstream.
  */
+
+// Compute the pixel bounding rect that contains the designArea shape
 function getBounds(designArea, imageDims) {
-  const { width, height } = imageDims || { width: 0, height: 0 };
+  const { width = 0, height = 0 } = imageDims || {};
+  if (!width || !height || !designArea) return { x: 0, y: 0, w: 0, h: 0 };
 
   if (designArea.shape === "rectangle") {
     return {
@@ -26,7 +53,7 @@ function getBounds(designArea, imageDims) {
     return { x: cx - rx, y: cy - ry, w: rx * 2, h: ry * 2 };
   }
 
-  // star uses rOuter in terms of image width in your code
+  // star: rOuter is relative to image width; bounding box is a square
   if (designArea.shape === "star") {
     const rOuter = designArea.rOuter * width;
     const cx = designArea.cx * width;
@@ -37,8 +64,10 @@ function getBounds(designArea, imageDims) {
   return { x: 0, y: 0, w: 0, h: 0 };
 }
 
+// Draw the actual shape at image-space coordinates (used by clip + outline)
 function ShapeElement({ shape, designArea, imageDims, outlineProps = {} }) {
-  const { width, height } = imageDims;
+  const { width = 0, height = 0 } = imageDims || {};
+  if (!width || !height || !designArea) return null;
 
   if (shape === "rectangle") {
     const x = designArea.x * width;
@@ -56,25 +85,20 @@ function ShapeElement({ shape, designArea, imageDims, outlineProps = {} }) {
     return <ellipse cx={cx} cy={cy} rx={rx} ry={ry} {...outlineProps} />;
   }
 
-  // star
+  // star (fallback rInner = 0.5 * rOuter for robustness)
   const cx = designArea.cx * width;
   const cy = designArea.cy * height;
   const rOuter = designArea.rOuter * width;
-  const rInner = designArea.rInner * width; // keep same ratio you used
+  const rInner = ((designArea.rInner ?? designArea.rOuter * 0.5) * width);
   const pts = calculateStarPoints(cx, cy, rOuter, rInner, designArea.points || 5);
   return <polygon points={pts} {...outlineProps} />;
 }
 
 /**
- * ShapeMaskSVG
- * - Draws clipPath that matches the design area shape (rect / ellipse / star)
- * - Wraps children in a <foreignObject> that’s clipped by that shape
- * 
- * Props:
- *  - imageDims: { width, height }
- *  - designArea: normalized coords with {shape, ...}
- *  - showOutline?: boolean (dashed stroke for preview)
- *  - children: your <DesignArea/>
+ * Mask + host container
+ * - Defines a clipPath that matches the current shape in pixel coordinates.
+ * - Optionally draws a dashed outline in the same coordinates for preview.
+ * - Wraps children in a <foreignObject> limited to the shape's bounding box.
  */
 const ShapeMaskSVG = memo(function ShapeMaskSVG({
   imageDims,
@@ -82,8 +106,10 @@ const ShapeMaskSVG = memo(function ShapeMaskSVG({
   showOutline = true,
   children,
 }) {
-  const svgId = useId?.() || `mask-${Math.random().toString(36).slice(2)}`;
+  const svgId = (typeof useId === "function" ? useId() : null) || `mask-${Math.random().toString(36).slice(2)}`;
   const clipId = `${svgId}-clip`;
+
+  if (!imageDims?.width || !imageDims?.height || !designArea) return null;
 
   const bounds = getBounds(designArea, imageDims);
 
@@ -96,7 +122,8 @@ const ShapeMaskSVG = memo(function ShapeMaskSVG({
         top: 0,
         left: 0,
         zIndex: 20,
-        pointerEvents: "none", // allow inner foreignObject to receive events explicitly
+        // Allow underlying layout to receive events; we’ll re-enable inside FO:
+        pointerEvents: "none",
       }}
     >
       <defs>
@@ -109,7 +136,7 @@ const ShapeMaskSVG = memo(function ShapeMaskSVG({
         </clipPath>
       </defs>
 
-      {/* Optional preview outline */}
+      {/* Optional dashed preview outline; matches the clipping geometry */}
       {showOutline && (
         <ShapeElement
           shape={designArea.shape}
@@ -131,9 +158,10 @@ const ShapeMaskSVG = memo(function ShapeMaskSVG({
         width={bounds.w}
         height={bounds.h}
         clipPath={`url(#${clipId})`}
-        style={{ pointerEvents: "auto" }} // <-- allow drag/selection inside
+        // Re-enable pointer events so children (e.g., drag handles) work:
+        style={{ pointerEvents: "auto" }}
       >
-        {/* Required XHTML namespace for content in foreignObject */}
+        {/* Required XHTML namespace for HTML content inside <foreignObject> */}
         <div xmlns="http://www.w3.org/1999/xhtml" style={{ width: "100%", height: "100%" }}>
           {children}
         </div>

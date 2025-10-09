@@ -1,3 +1,43 @@
+/**
+ * TextItem\index.jsx
+ * ----------------------------------------------------------------------------
+ * PURPOSE
+ *  A single editable text layer rendered inside an SVG. Supports:
+ *   - selection + drag
+ *   - rotate via handle
+ *   - "font-size via resize" gesture on corners
+ *   - inline editing with a positioned HTML <textarea>
+ *   - optional curved text rendering
+ *
+ * PROPS (selected subset)
+ *  svgRef                : ref to the parent <svg> to map client → SVG coords
+ *  id                    : numeric/text id for this layer
+ *  x, y                  : initial anchor position (SVG px)
+ *  initialText           : starting string content
+ *  font, fontSize        : styling; fontSize can be changed by resize gesture
+ *  isBold/Italic/Underline/Strikethrough
+ *  rotation              : degrees; updated while rotating
+ *  textAlign             : left | center | right (maps to SVG textAnchor)
+ *  color                 : fill color
+ *  isCurved              : render via <CurvedText/> instead of <PlainText/>
+ *  curveType/intensity   : shaping config for curved text
+ *  isSelected, isEditing : controlled-ish selection/edit flags
+ *
+ * CALLBACKS
+ *  onChange(val)                 : live text edits
+ *  onEditComplete()              : edit session finished (Enter/blur)
+ *  onPositionChange({x,y})       : during drag
+ *  onSelect(id)                  : when the item becomes selected
+ *  onFontSizeChange(size)        : when "resize" modifies font size
+ *  onRotationChange(deg)         : during rotate gesture
+ *
+ * INTERACTION MODEL
+ *  - mousedown on item arms drag (stores click offset relative to item origin)
+ *  - pointer moves are listened globally (document-level) via a hook so
+ *    dragging/rotating/resizing continues even if the cursor leaves the item
+ *  - mouseup anywhere ends the active gesture
+ */
+
 import { useEffect, useRef, useState } from "react";
 import PlainText from "./parts/PlainText";
 import CurvedText from "./parts/CurvedText";
@@ -35,7 +75,7 @@ export default function TextItem({
   onFontSizeChange,
   onRotationChange,
 }) {
-  // local UI state
+  // ----------------------------- LOCAL UI STATE -----------------------------
   const [text, setText] = useState(initialText);
   const [editing, setEditing] = useState(isEditing);
   const [selected, setSelected] = useState(isSelected);
@@ -43,32 +83,32 @@ export default function TextItem({
   const [currentFontSize, setCurrentFontSize] = useState(fontSize);
   const [currentRotation, setCurrentRotation] = useState(rotation);
 
-  // interaction state
-  const [mouseDownPos, setMouseDownPos] = useState(null);
-  const [dragging, setDragging] = useState(false);
-  const [isRotating, setIsRotating] = useState(false);
-  const [isResizing, setIsResizing] = useState(false);
-  const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
-  const [startRotation, setStartRotation] = useState(0);
-  const [resizeHandle, setResizeHandle] = useState(null);
+  // --------------------------- INTERACTION STATE ----------------------------
+  const [mouseDownPos, setMouseDownPos] = useState(null);   // screen coords where drag began
+  const [dragging, setDragging] = useState(false);          // becomes true after threshold
+  const [isRotating, setIsRotating] = useState(false);      // rotation gesture active
+  const [isResizing, setIsResizing] = useState(false);      // resize → font-size gesture active
+  const [dragStart, setDragStart] = useState({ x: 0, y: 0 });// SVG point at gesture start
+  const [startRotation, setStartRotation] = useState(0);    // baseline rotation at start
+  const [resizeHandle, setResizeHandle] = useState(null);   // which corner is used
   const [startBounds, setStartBounds] = useState({ width: 0, height: 0, fontSize: fontSize });
 
-  // refs
-  const inputRef = useRef(null);
-  const textRef = useRef(null);
-  const offsetRef = useRef({ x: 0, y: 0 });
+  // ------------------------------- REFS -------------------------------------
+  const inputRef = useRef(null);                            // HTML textarea
+  const textRef = useRef(null);                             // hidden/visible text node for measurement
+  const offsetRef = useRef({ x: 0, y: 0 });                 // click offset within the item (SVG px)
 
-  // live bbox (with robust fallback)
+  // Live bounding box for current text (with fallbacks while editing)
   const bbox = useBBox({ textRef, text, font, fontSize: currentFontSize, editing });
 
-  // ---- external prop sync ----
+  // ------------------------- EXTERNAL PROP SYNC -----------------------------
   useEffect(() => setText(initialText), [initialText]);
   useEffect(() => setPosition({ x: initialX, y: initialY }), [initialX, initialY]);
   useEffect(() => setSelected(isSelected), [isSelected]);
   useEffect(() => setCurrentFontSize(fontSize), [fontSize]);
   useEffect(() => setCurrentRotation(rotation), [rotation]);
 
-  // focus textarea when entering edit mode
+  // Autofocus and place cursor at the end when entering edit mode
   useEffect(() => {
     if (editing && inputRef.current) {
       inputRef.current.focus();
@@ -77,7 +117,7 @@ export default function TextItem({
     }
   }, [editing]);
 
-  // click-away deselect (ignore sidebars/controls)
+  // Global click-away: deselect when clicking outside the text (but ignore UI controls)
   useEffect(() => {
     const handleClickOutside = (e) => {
       if (textRef.current && !textRef.current.contains(e.target)) {
@@ -99,8 +139,9 @@ export default function TextItem({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // ---- editing handlers ----
+  // ---------------------------- EDITING HANDLERS ----------------------------
   const handleDoubleClick = () => setEditing(true);
+
   const finishEditing = () => {
     setEditing(false);
     onEditComplete && onEditComplete();
@@ -112,6 +153,7 @@ export default function TextItem({
     onChange && onChange(val);
   };
 
+  // Finish editing on Enter (unless Shift+Enter for newline)
   const handleKeyDown = (e) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
@@ -119,7 +161,8 @@ export default function TextItem({
     }
   };
 
-  // ---- font size updates ----
+  // --------------------------- FONT SIZE UPDATES ----------------------------
+  // Clamps size to a sensible range; forwards to parent
   const applyFontSize = (size) => {
     const lower = 8;
     const upper = 72;
@@ -128,7 +171,8 @@ export default function TextItem({
     onFontSizeChange && onFontSizeChange(clamped);
   };
 
-  // ---- mouse interactions ----
+  // ----------------------------- POINTER INPUT ------------------------------
+  // Arm drag on mousedown; record cursor offset within the item
   const handleMouseDown = (e) => {
     if (editing || !svgRef.current) return;
     setMouseDownPos({ x: e.clientX, y: e.clientY });
@@ -141,6 +185,7 @@ export default function TextItem({
     e.preventDefault();
   };
 
+  // Begin rotate gesture (records start point + starting angle)
   const handleRotateMouseDown = (e) => {
     e.stopPropagation();
     setIsRotating(true);
@@ -149,6 +194,7 @@ export default function TextItem({
     setStartRotation(currentRotation);
   };
 
+  // Begin resize gesture (records start point + starting bbox + which handle)
   const handleResizeMouseDown = (e, handle) => {
     e.stopPropagation();
     setIsResizing(true);
@@ -158,8 +204,9 @@ export default function TextItem({
     setStartBounds({ width: bbox.width, height: bbox.height, fontSize: currentFontSize });
   };
 
+  // Global move handler: branches to rotate / resize / drag
   const handleMouseMove = (e) => {
-    // rotate
+    // --- rotate ---
     if (isRotating) {
       const centerX = position.x;
       const centerY = position.y;
@@ -175,24 +222,25 @@ export default function TextItem({
       return;
     }
 
-    // resize -> font size
+    // --- resize (maps to font size scaling) ---
     if (isResizing) {
       const curr = svgClientPoint(svgRef.current, e.clientX, e.clientY);
       const dx = curr.x - dragStart.x;
       const dy = curr.y - dragStart.y;
 
+      // Corner handles change scale differently to feel natural
       let scale = 1;
-      const m = 0.01;
+      const m = 0.01; // sensitivity
       if (resizeHandle === "se" || resizeHandle === "nw") scale = 1 + (dx + dy) * m;
       else if (resizeHandle === "ne" || resizeHandle === "sw") scale = 1 + (dx - dy) * m;
 
       const nextSize = (startBounds.fontSize || currentFontSize) * scale;
-      const rounded = Math.round(nextSize * 2) / 2;
+      const rounded = Math.round(nextSize * 2) / 2; // step by 0.5
       if (Math.abs(rounded - currentFontSize) > 0.1) applyFontSize(rounded);
       return;
     }
 
-    // drag
+    // --- drag ---
     if (!mouseDownPos) return;
 
     const dx = e.clientX - mouseDownPos.x;
@@ -205,7 +253,7 @@ export default function TextItem({
     let newX = p.x - offsetRef.current.x;
     let newY = p.y - offsetRef.current.y;
 
-    // clamp to svg bounds (approx using DOM rect)
+    // Clamp to visible SVG box (approximation using DOMRect)
     const rect = svgRef.current.getBoundingClientRect();
     newX = Math.max(0, Math.min(newX, rect.width));
     newY = Math.max(0, Math.min(newY, rect.height));
@@ -214,6 +262,7 @@ export default function TextItem({
     onPositionChange && onPositionChange({ x: newX, y: newY });
   };
 
+  // End any active gesture
   const handleMouseUp = () => {
     setDragging(false);
     setMouseDownPos(null);
@@ -222,18 +271,22 @@ export default function TextItem({
     setResizeHandle(null);
   };
 
-const globalActive = Boolean(mouseDownPos || isRotating || isResizing);
-useGlobalPointerListeners(
-  globalActive,
-  handleMouseMove,
-  handleMouseUp,
-  // keep this empty or VERY small — rebind only when entering an interaction
-  []
-);
+  // Attach global move/up listeners only while a gesture is active.
+  // The hook takes a boolean flag + handlers; deps kept tiny so bindings
+  // don't churn during normal rendering.
+  const globalActive = Boolean(mouseDownPos || isRotating || isResizing);
+  useGlobalPointerListeners(
+    globalActive,
+    handleMouseMove,
+    handleMouseUp,
+    // keep this empty or VERY small — rebind only when entering an interaction
+    []
+  );
 
-  // ---- render ----
+  // -------------------------------- RENDER ----------------------------------
   return (
     <>
+      {/* Display mode (not editing): plain or curved text inside a rotated <g> */}
       {!editing && (
         <g transform={`rotate(${currentRotation} ${position.x} ${position.y})`}>
           {!isCurved ? (
@@ -278,9 +331,10 @@ useGlobalPointerListeners(
         </g>
       )}
 
+      {/* Editing mode: hidden SVG text for measurement + positioned textarea */}
       {editing && (
         <>
-          {/* hidden for measurement during editing */}
+          {/* Hidden (for measurement) */}
           <PlainText
             textRef={textRef}
             text={text}
@@ -299,6 +353,7 @@ useGlobalPointerListeners(
             invisible
           />
 
+          {/* HTML textarea overlayed at the computed bbox */}
           <EditBox
             inputRef={inputRef}
             x={getEditBoxX(bbox, position.x)}
@@ -321,6 +376,7 @@ useGlobalPointerListeners(
         </>
       )}
 
+      {/* Selection affordances: drag/rotate/resize handles */}
       {selected && bbox && !editing && (
         <SelectionOverlay
           position={position}

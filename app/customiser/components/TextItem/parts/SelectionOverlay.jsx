@@ -1,10 +1,32 @@
+/**
+ * SelectionOverlay.jsx
+ * -----------------------------------------------------------------------------
+ * PURPOSE
+ *  Visual selection frame for a text/image item:
+ *    - Dashed bounding box aligned to the item (supports rotation).
+ *    - Four corner resize handles (NW/NE/SW/SE).
+ *    - A top rotation handle connected by a short line.
+ *
+ * INTERACTION
+ *  - Mouse events are forwarded via the provided callbacks:
+ *      • onRotateMouseDown(event)
+ *      • onResizeMouseDown(event, corner)  // corner ∈ {"nw","ne","sw","se"}
+ *  - The overlay consumes click events so it doesn't toggle parent selection.
+ *
+ * COORDINATES
+ *  - `position` is the item's visual center in local SVG px.
+ *  - `bbox` is the unrotated width/height (px) of the item’s bounds.
+ *  - All overlay primitives are drawn, then rotated about (x, y) by `rotation`.
+ */
+
 export default function SelectionOverlay({
-  position,
-  bbox,
-  rotation,
-  onRotateMouseDown,
-  onResizeMouseDown,
+  position,           // { x, y } - center of the selected item
+  bbox,               // { width, height } - unrotated bounding box in px
+  rotation,           // number - rotation (deg) around (x, y)
+  onRotateMouseDown,  // (MouseEvent) => void - begin rotation gesture
+  onResizeMouseDown,  // (MouseEvent, corner: "nw"|"ne"|"sw"|"se") => void
 }) {
+  // Derive the unrotated bounding rect edges around the center.
   const { x, y } = position;
   const left = x - bbox.width / 2;
   const right = x + bbox.width / 2;
@@ -12,7 +34,10 @@ export default function SelectionOverlay({
   const bottom = y + bbox.height / 2;
 
   return (
+    // Swallow clicks to prevent bubbling (avoids parent selection toggles).
     <g onClick={(e) => e.stopPropagation()}>
+      {/* Dashed selection rectangle (rotated about the center). Pointer events
+          disabled so only handles capture mouse interactions. */}
       <rect
         x={left}
         y={top}
@@ -26,8 +51,9 @@ export default function SelectionOverlay({
         style={{ pointerEvents: "none" }}
       />
 
+      {/* Group transforms handle + corners together using the same rotation. */}
       <g transform={`rotate(${rotation} ${x} ${y})`}>
-        {/* rotate handle */}
+        {/* Rotation handle "stem" above the top edge */}
         <line
           x1={x}
           y1={top - 4}
@@ -37,6 +63,7 @@ export default function SelectionOverlay({
           strokeWidth="2"
           style={{ pointerEvents: "none" }}
         />
+        {/* Rotation handle knob */}
         <circle
           cx={x}
           cy={top - 20}
@@ -49,7 +76,7 @@ export default function SelectionOverlay({
           onClick={(e) => e.stopPropagation()}
         />
 
-        {/* corners */}
+        {/* Corner resize handles (8×8 squares) */}
         <rect
           x={left - 4}
           y={top - 4}

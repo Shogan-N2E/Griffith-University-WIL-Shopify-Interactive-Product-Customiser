@@ -1,7 +1,40 @@
+/**
+ * MainCanvas.jsx
+ * ----------------------------------------------------------------------------
+ * PURPOSE
+ *  Render the base product image for the selected angle, draw an outline
+ *  (rectangle/ellipse/star) of the active design area, and overlay the
+ *  interactive <DesignArea/> where users add/move/transform text & images.
+ *
+ * RESPONSIBILITIES
+ *  - Measure the rendered base image in client pixels and publish {width,height}
+ *    to shared state so the DesignArea can be correctly positioned/scaled.
+ *  - Convert the normalized designArea (from Prisma) into absolute pixel
+ *    bounds, positioned over the base image.
+ *  - Render a non-interactive, shape-accurate visual guide for the designArea.
+ *  - Propagate selection changes (from DesignArea) via `handleSelectionChange`
+ *    so global UI (e.g., sidebars/toolbars) remains in sync.
+ *
+ * INPUT PROPS
+ *  - imgRef:                 Ref<HTMLImageElement> used for measuring.
+ *  - imageDims, setImageDims:{width,height} in client pixels; updated on resize/load.
+ *  - designAreaRef:          Ref to DesignArea’s imperative API (z-order, select, export).
+ *  - handleSelectionChange:  (selection|null) -> void; from useSelectionSync.
+ *  - setCanvasTexts/Images:  State setters for canvas items (snapshotted by history).
+ *  - canvasTexts/Images:     Current arrays rendered by DesignArea.
+ *  - selectedAngle:          { image, view, designArea } for the active angle.
+ *  - zoom:                   Visual scale factor for pinch/zoom toolbar actions.
+ *
+ * NOTES
+ *  - ResizeObserver keeps `imageDims` live as the UI changes size.
+ *  - The dashed outline is drawn in image space (not overlay space) so it stays
+ *    perfectly aligned with the base image.
+ *  - Clipping of design content is performed inside <DesignArea/> using <clipPath/>.
+ */
+
 import { useEffect } from "react";
 import DesignArea from "./DesignArea";
 import calculateStarPoints from "./CalculateStar";
-import { useCustomiserCtx } from "../state/CustomiserProvider";
 
 export default function MainCanvas(props) {
   const {
@@ -15,10 +48,14 @@ export default function MainCanvas(props) {
     canvasTexts,
     canvasImages,
     selectedAngle,
-    zoom = 1
+    zoom = 1,
   } = props;
 
-  
+  /**
+   * measureImg
+   * Reads the current <img> layout size (clientWidth/Height) and publishes it.
+   * This must be in client pixels (not natural image pixels) to match the UI.
+   */
   const measureImg = () => {
     const img = imgRef?.current;
     if (!img) return;
@@ -27,36 +64,28 @@ export default function MainCanvas(props) {
     if (width && height) setImageDims({ width, height });
   };
 
+  /**
+   * Attach a ResizeObserver to the base image element to keep imageDims in sync
+   * with layout changes (window resize, container resize, etc.).
+   */
   useEffect(() => {
     const img = imgRef?.current;
     if (!img) return;
-    measureImg();
+    measureImg(); // initial read
     const ro = new ResizeObserver(() => measureImg());
     ro.observe(img);
     return () => ro.disconnect();
   }, [imgRef]);
 
+  // No base image yet — show a lightweight placeholder.
   if (!selectedAngle || !selectedAngle.image) return <div>Loading...</div>;
 
-  function useClearStaleSelection() {
-  const { selectedLayerId, canvasTexts, canvasImages, setSelectedLayerId } = useCustomiserCtx();
-
-  useEffect(() => {
-    if (!selectedLayerId) return;
-
-    const [type, raw] = selectedLayerId.split("-");
-    const id = Number(raw);
-    const exists = type === "text"
-      ? canvasTexts.some(t => t.id === id)
-      : type === "image"
-        ? canvasImages.some(i => i.id === id)
-        : false;
-
-    if (!exists) setSelectedLayerId(null);
-  }, [selectedLayerId, canvasTexts, canvasImages, setSelectedLayerId]);
-}
-
-  // Bounding box (in px) used to size/position DesignArea
+  /**
+   * computeBounds
+   * Convert the normalized designArea (rectangle/ellipse/star) into absolute
+   * pixel bounds relative to the rendered base image. These bounds are used to
+   * absolutely position the <DesignArea/> overlay.
+   */
   const computeBounds = () => {
     const da = selectedAngle.designArea;
     if (!da || !imageDims.width) return null;
@@ -79,6 +108,7 @@ export default function MainCanvas(props) {
     }
 
     if (da.shape === "star") {
+      // Star size is derived from image width to keep a consistent ratio.
       const size = da.rOuter * 2 * imageDims.width;
       const left = da.cx * imageDims.width - size / 2;
       const top = da.cy * imageDims.height - size / 2;
@@ -91,11 +121,16 @@ export default function MainCanvas(props) {
   const box = computeBounds();
   const da = selectedAngle.designArea;
 
-  // Visual shape guide
+  /**
+   * renderGuide
+   * Draw a dashed outline for the current design area shape, aligned to the
+   * base image. Uses <svg> for ellipse/star to match geometry precisely.
+   * This is purely visual (pointer-events: none).
+   */
   const renderGuide = () => {
     if (!da || !imageDims.width) return null;
 
-    // Rectangle guide: simple positioned box
+    // Rectangle guide: use a positioned DIV (cheaper than <svg>).
     if (da.shape === "rectangle") {
       return (
         <div
@@ -112,7 +147,7 @@ export default function MainCanvas(props) {
       );
     }
 
-    // Ellipse/star guides: draw directly in image space for accurate outline
+    // Ellipse/star: draw directly in image space for accurate outline.
     return (
       <svg
         className="absolute pointer-events-none"
@@ -153,6 +188,7 @@ export default function MainCanvas(props) {
 
   return (
     <div className="flex-1 flex justify-center items-center relative bg-white z-1">
+      {/* Zoom applies uniformly to image + overlay for a coherent UX */}
       <div
         style={{
           transform: `scale(${zoom})`,
@@ -161,21 +197,23 @@ export default function MainCanvas(props) {
         }}
       >
         <div className="relative">
+          {/* Base product image for the active angle */}
           <img
             ref={imgRef}
             src={selectedAngle?.image}
             alt={selectedAngle?.view || "Angle"}
             onLoad={(e) => {
+              // Ensure dimensions are updated after the image has laid out.
               const el = e.currentTarget;
-              setImageDims({ width: el.clientWidth, height: el.clientHeight }); 
+              setImageDims({ width: el.clientWidth, height: el.clientHeight });
             }}
             className="max-w-full max-h-full"
           />
 
-          {/* shape-accurate visual guide */}
+          {/* Non-interactive shape outline */}
           {renderGuide()}
 
-          {/* DesignArea overlay */}
+          {/* Interactive DesignArea overlay, clipped to the shape */}
           {box && (
             <div
               className="absolute flex justify-center items-center"
@@ -188,14 +226,19 @@ export default function MainCanvas(props) {
             >
               <DesignArea
                 ref={designAreaRef}
+                // The DesignArea's local SVG coordinates are pixel-based.
                 coords={{ x: 0, y: 0, width: box.width, height: box.height }}
                 className="w-full h-full"
+                // Items to render
                 texts={canvasTexts}
                 images={canvasImages}
+                // Mutations propagate back up (history takes snapshots there)
                 onTextsChange={setCanvasTexts}
                 onImagesChange={setCanvasImages}
+                // Selection bridge back to global context/UI
                 onSelectionChange={handleSelectionChange}
-                clipShape={selectedAngle.designArea} // <- clipping done inside DesignArea
+                // <ClipMask/> inside DesignArea handles clipping to this shape
+                clipShape={selectedAngle.designArea}
               />
             </div>
           )}

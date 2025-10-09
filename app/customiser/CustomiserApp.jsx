@@ -21,9 +21,11 @@
  * DEPENDENCIES
  *  - Context: useCustomiserCtx() from CustomiserProvider.
  *  - Hooks: useBootstrapProduct, useAngles, useAngleDesignSync, useHistory,
- *           useLayerPanel, useImageDims, useAllItems, useExportAllAngles.
+ *           useLayerPanel, useImageDims, useAllItems, useExportAllAngles,
+ *           useSelectionSync.
  *  - Canvas contract: designAreaRef must implement methods used below
  *    (see Technical Manual for the DesignArea interface contract).
+ *
  */
 import { CustomiserProvider, useCustomiserCtx } from "./state/CustomiserProvider";
 
@@ -226,7 +228,7 @@ function Inner() {
                 imageDims={imageDims}
                 setImageDims={setImageDims}
                 designAreaRef={designAreaRef}
-                // Propagates selection from DesignArea to context
+                // Propagates selection from DesignArea to context via hook
                 handleSelectionChange={handleSelectionChange}
                 setCanvasTexts={setCanvasTextsWithComplete}
                 setCanvasImages={setCanvasImagesWithComplete}
@@ -247,7 +249,7 @@ function Inner() {
           </div>
 
           {/* Right Sidebar (Text styles OR Order/Export info) */}
-<div className="w-[30rem] bg-white border-l border-gray-200 overflow-y-auto h-full min-h-0 flex flex-col relative z-50">
+          <div className="w-[30rem] bg-white border-l border-gray-200 overflow-y-auto h-full min-h-0 flex flex-col relative z-50">
             {selectedLayerId && selectedLayerId.startsWith("text-") ? (
               <TextStyleSidebar
                 selectedText={canvasTexts.find(t => `text-${t.id}` === selectedLayerId)}
